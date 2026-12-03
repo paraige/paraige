@@ -1,0 +1,36 @@
+!Option:AutoSwitch
+!Account
+NCompte joint
+TBank
+^
+NLivret A
+TBank
+^
+!Clear:AutoSwitch
+!Account
+NCompte joint
+TBank
+^
+!Type:Bank
+D2026-11-05
+T-54.98
+PPRLV SEPA FIBRE
+^
+!Account
+NLivret A
+TBank
+^
+!Type:Bank
+D2026-11-03
+T300.00
+PVIR LIVRET A
+^
+!Type:Invst
+D2026-11-04
+NBuy
+YETF MSCI World
+^
+!Type:Cat
+NCourses
+E
+^

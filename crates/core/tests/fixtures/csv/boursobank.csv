@@ -1,0 +1,3 @@
+dateOp;dateVal;label;category;categoryParent;supplierFound;amount;comment;accountNum;accountLabel;accountbalance
+2025-03-14;2025-03-14;"CB CARREFOUR 13/03";"Alimentation";"Vie quotidienne";"carrefour";-12,50;;00012345678;"Compte courant";1234.56
+2025-03-13;2025-03-13;"VIR SEPA SALAIRE";"Salaire";"Revenus";"";2 500,00;;00012345678;"Compte courant";1234.56

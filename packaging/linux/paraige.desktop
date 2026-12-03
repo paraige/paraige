@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Paraige
+GenericName=Personal wealth tracker
+GenericName[fr]=Suivi de patrimoine
+Comment=Accounts, savings, investments and loans of a household, on your computer
+Comment[fr]=Comptes, épargne, placements et emprunts d'un foyer, sur votre ordinateur
+Exec=paraige
+Icon=paraige
+Terminal=false
+Categories=Office;Finance;
+StartupWMClass=paraige

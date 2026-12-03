@@ -1,0 +1,63 @@
+{
+  "id": "LAPOSTE_ACCOUNT_V1",
+  "bank": "La Poste",
+  "csv": {
+    "delimiter": ";",
+    "quote": "\"",
+    "hasHeader": true,
+    "trimCells": true,
+    "skipEmptyLines": true,
+    "allowVariableColumns": true,
+    "skipFirstLines": 0
+  },
+  "fixedCurrency": "EUR",
+  "columns": {
+    "bookingDateIdx": 0,
+    "descriptionIdx": 1,
+    "valueDateIdx": null,
+    "currencyIdx": null,
+    "amountIdx": 2,
+    "creditIdx": null,
+    "debitIdx": null,
+    "balanceIdx": null,
+    "operationTypeIdx": null
+  },
+  "rules": {
+    "datePatterns": [
+      "dd/MM/yyyy"
+    ],
+    "decimalSeparator": ",",
+    "thousandsSeparator": " ",
+    "amountSignPolicy": "AS_IS",
+    "creditDebitPolicy": "CREDIT_POSITIVE_DEBIT_NEGATIVE",
+    "defaultValueDateFromBooking": false,
+    "descriptionCleanup": {
+      "type": "trim"
+    },
+    "bookingDateOverrideFromDescription": {
+      "enabled": true,
+      "regex": "(\\d{2}\\.\\d{2}\\.\\d{2})",
+      "tokenDatePattern": "dd.MM.yy",
+      "alwaysBeforeBookingDate": true
+    }
+  },
+  "filters": [
+    {
+      "type": "amount_non_zero"
+    }
+  ],
+  "transforms": [
+    {
+      "type": "normalize_ws_desc"
+    }
+  ],
+  "hints": {
+    "minColumns": 3,
+    "maxColumns": 3,
+    "headerSignatureAnyOf": [
+      "Date",
+      "Libellé",
+      "Montant(EUROS)"
+    ]
+  }
+}

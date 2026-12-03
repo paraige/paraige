@@ -1,0 +1,3384 @@
+_version: 2
+
+# --- Application ---------------------------------------------------------
+app.name:
+  fr: Paraige
+  en: Paraige
+app.tagline:
+  fr: Patrimoine
+  en: Wealth
+
+menu.settings:
+  fr: Paramètres…
+  en: Settings…
+menu.quit:
+  fr: Quitter Paraige
+  en: Quit Paraige
+
+# --- Navigation ----------------------------------------------------------
+nav.section.pages:
+  fr: Pages
+  en: Pages
+nav.section.transactions:
+  fr: Mouvements
+  en: Transactions
+nav.section.admin:
+  fr: Administration
+  en: Administration
+
+nav.home:
+  fr: Accueil
+  en: Home
+nav.cashflow:
+  fr: Flux
+  en: Cash flow
+nav.recap:
+  fr: Récap
+  en: Recap
+nav.accounts:
+  fr: Comptes
+  en: Accounts
+nav.assets:
+  fr: Actifs
+  en: Assets
+nav.holidays:
+  fr: Vacances
+  en: Holidays
+nav.recurring:
+  fr: Frais fixes
+  en: Fixed charges
+nav.loans:
+  fr: Emprunts
+  en: Loans
+nav.transactions:
+  fr: Tous les mouvements
+  en: All transactions
+nav.categorization:
+  fr: Catégorisation
+  en: Categorization
+nav.import:
+  fr: Import
+  en: Import
+nav.admin_owners:
+  fr: Détenteurs
+  en: Owners
+nav.admin_banks:
+  fr: Banques & formats CSV
+  en: Banks & CSV formats
+nav.admin_accounts:
+  fr: Comptes
+  en: Accounts
+nav.admin_assets:
+  fr: Actifs
+  en: Assets
+nav.admin_loans:
+  fr: Emprunts
+  en: Loans
+nav.admin_categories:
+  fr: Catégories
+  en: Categories
+nav.admin_budgets:
+  fr: Objectifs budgétaires
+  en: Budget targets
+nav.admin_alerts:
+  fr: Alertes
+  en: Alerts
+nav.settings:
+  fr: Paramètres
+  en: Settings
+
+# --- Preferences -----------------------------------------------------------
+theme.light:
+  fr: Clair
+  en: Light
+theme.dark:
+  fr: Sombre
+  en: Dark
+theme.system:
+  fr: Système
+  en: System
+lang.fr:
+  fr: Français
+  en: French
+lang.en:
+  fr: Anglais
+  en: English
+
+# --- Common ------------------------------------------------------------------
+
+# --- Data status and errors ----------------------------------------------------
+status.loading:
+  fr: Chargement…
+  en: Loading…
+status.loaded:
+  fr: "%{count} mouvements · %{ms} ms"
+  en: "%{count} transactions · %{ms} ms"
+settings.save_failed:
+  fr: Enregistrement des préférences impossible
+  en: Could not save the preferences
+startup.db_error:
+  fr: Impossible d'ouvrir la base de données
+  en: Cannot open the database
+
+# --- Domain enums (paraige-core: i18n_key()) -----------------------------------
+account_type.CHECKING:
+  fr: Comptes courants
+  en: Checking accounts
+account_type.SAVINGS:
+  fr: Livrets
+  en: Savings
+account_type.BROKERAGE:
+  fr: Comptes titres
+  en: Brokerage accounts
+account_type.CARD:
+  fr: Cartes
+  en: Cards
+account_type.CASH:
+  fr: Espèces
+  en: Cash
+
+balance_source.manual:
+  fr: Saisie manuelle
+  en: Manual entry
+balance_source.csv:
+  fr: Import CSV
+  en: CSV import
+balance_source.enablebanking:
+  fr: Enable Banking
+  en: Enable Banking
+balance_source.legacy:
+  fr: Migration
+  en: Migration
+
+match_type.EXACT:
+  fr: Égal à
+  en: Equals
+match_type.PREFIX:
+  fr: Commence par
+  en: Starts with
+match_type.SUFFIX:
+  fr: Finit par
+  en: Ends with
+match_type.CONTAINS:
+  fr: Contient
+  en: Contains
+
+asset_type.CRYPTO:
+  fr: Crypto
+  en: Crypto
+asset_type.ETF:
+  fr: ETF
+  en: ETF
+asset_type.STOCK:
+  fr: Actions
+  en: Stocks
+asset_type.GOLD:
+  fr: Or
+  en: Gold
+asset_type.SILVER:
+  fr: Argent
+  en: Silver
+asset_type.WATCH:
+  fr: Montres
+  en: Watches
+asset_type.CAR:
+  fr: Voitures
+  en: Cars
+asset_type.HOUSE:
+  fr: Immobilier
+  en: Real estate
+
+trade_side.BUY:
+  fr: Achat
+  en: Buy
+trade_side.SELL:
+  fr: Vente
+  en: Sell
+
+link_mode.INCLUDE:
+  fr: Inclus
+  en: Included
+link_mode.EXCLUDE:
+  fr: Exclu
+  en: Excluded
+
+# --- Input errors (paraige-core: InputError::i18n_key()) ------------------------
+input_error.empty:
+  fr: Valeur obligatoire
+  en: Value required
+input_error.not_a_number:
+  fr: Nombre invalide
+  en: Invalid number
+input_error.too_many_decimals:
+  fr: 2 décimales maximum
+  en: 2 decimals maximum
+input_error.too_large:
+  fr: Nombre trop grand
+  en: Number too large
+input_error.out_of_range:
+  fr: Valeur hors limites
+  en: Value out of range
+
+# --- Shared ownership (paraige-core: OwnershipError::i18n_key()) ----------------
+ownership_error.no_owner:
+  fr: Choisissez au moins un détenteur
+  en: Choose at least one owner
+ownership_error.duplicate_owner:
+  fr: Un détenteur apparaît deux fois
+  en: An owner is listed twice
+ownership_error.total_not_100:
+  fr: Le total des quotes-parts doit faire 100 %
+  en: Shares must add up to 100%
+
+# --- Common UI (RUST/06) -------------------------------------------------------
+common.all:
+  fr: Tous
+  en: All
+common.total:
+  fr: Total
+  en: Total
+common.save:
+  fr: Enregistrer
+  en: Save
+common.cancel:
+  fr: Annuler
+  en: Cancel
+common.delete:
+  fr: Supprimer
+  en: Delete
+common.edit:
+  fr: Modifier
+  en: Edit
+common.view:
+  fr: Voir
+  en: View
+common.add:
+  fr: Ajouter
+  en: Add
+common.back:
+  fr: Retour
+  en: Back
+common.today:
+  fr: "Aujourd'hui"
+  en: Today
+common.others:
+  fr: Autres
+  en: Others
+common.no_data:
+  fr: Aucune information
+  en: No data
+common.loading:
+  fr: Chargement…
+  en: Loading…
+common.confirm_delete:
+  fr: Supprimer définitivement ?
+  en: Delete permanently?
+common.owner_filter:
+  fr: "Détenteur :"
+  en: "Owner:"
+period.1y:
+  fr: 1 an
+  en: 1 year
+period.3y:
+  fr: 3 ans
+  en: 3 years
+period.5y:
+  fr: 5 ans
+  en: 5 years
+period.all:
+  fr: Tout
+  en: All
+nav.gallery:
+  fr: Galerie
+  en: Gallery
+settings.appearance:
+  fr: Apparence
+  en: Appearance
+settings.language:
+  fr: Langue
+  en: Language
+settings.data:
+  fr: Données
+  en: Data
+settings.reveal:
+  fr: Afficher dans le Finder
+  en: Show in Finder
+settings.data_counts:
+  fr: "%{tx} mouvements · %{accounts} comptes · %{assets} actifs"
+  en: "%{tx} transactions · %{accounts} accounts · %{assets} assets"
+settings.last_load:
+  fr: "Dernier chargement : %{ms} ms"
+  en: "Last load: %{ms} ms"
+category.none:
+  fr: Non catégorisé
+  en: Uncategorized
+bank.new:
+  fr: + Nouvelle banque…
+  en: + New bank…
+owner.choose:
+  fr: Choisir un détenteur
+  en: Choose an owner
+owner.add:
+  fr: Ajouter un détenteur
+  en: Add an owner
+owner.equal_shares:
+  fr: Parts égales
+  en: Equal shares
+gallery.name_placeholder:
+  fr: Ex. Compte joint
+  en: E.g. Joint account
+gallery.form_ok:
+  fr: Formulaire valide
+  en: Form is valid
+
+# --- Home (RUST/07) ----------------------------------------------------------
+home.net_worth:
+  fr: "Patrimoine net"
+  en: "Net worth"
+home.gross:
+  fr: "Patrimoine brut"
+  en: "Gross wealth"
+home.debts:
+  fr: "Dettes"
+  en: "Debts"
+home.wealth:
+  fr: "Patrimoine"
+  en: "Wealth"
+home.breakdown:
+  fr: "Répartition (brut)"
+  en: "Breakdown (gross)"
+home.section_assets:
+  fr: "Actifs"
+  en: "Assets"
+home.section_debts:
+  fr: "Dettes"
+  en: "Debts"
+home.total_debts:
+  fr: "Total dettes"
+  en: "Total debts"
+home.cards_and_overdrafts:
+  fr: "Cartes et découverts"
+  en: "Cards and overdrafts"
+home.assets_without_price:
+  fr: "%{count} actif(s) sans cours : leur valeur compte pour 0"
+  en: "%{count} asset(s) without a price: valued at 0"
+home.welcome_title:
+  fr: "Bienvenue dans Paraige"
+  en: "Welcome to Paraige"
+home.welcome_text:
+  fr: "Commencez par créer un détenteur, puis ses comptes et ses actifs."
+  en: "Start by creating an owner, then their accounts and assets."
+home.create_owner:
+  fr: "Créer un détenteur"
+  en: "Create an owner"
+breakdown.loans:
+  fr: "Emprunts"
+  en: "Loans"
+common.amount:
+  fr: "Montant"
+  en: "Amount"
+
+# --- Accounts (RUST/08) -------------------------------------------------------
+accounts.breakdown:
+  fr: "Répartition"
+  en: "Breakdown"
+accounts.evolution:
+  fr: "Évolution"
+  en: "Evolution"
+accounts.owners:
+  fr: "Détenteurs"
+  en: "Owners"
+accounts.account:
+  fr: "Compte"
+  en: "Account"
+accounts.share:
+  fr: "Quote-part"
+  en: "Share"
+accounts.as_of:
+  fr: "Au"
+  en: "As of"
+accounts.blocked_until:
+  fr: "Bloqué jusqu'au %{date}"
+  en: "Blocked until %{date}"
+accounts.hidden_zero:
+  fr: "%{count} compte(s) à 0 masqué(s)"
+  en: "%{count} account(s) at 0 hidden"
+accounts.empty_title:
+  fr: "Aucun compte à afficher"
+  en: "No account to show"
+accounts.empty_text:
+  fr: "Aucun compte ouvert avec un solde pour ces filtres."
+  en: "No open account with a balance for these filters."
+
+# --- Assets (RUST/09) ---------------------------------------------------------
+assets.asset:
+  fr: "Actif"
+  en: "Asset"
+assets.type:
+  fr: "Type"
+  en: "Type"
+assets.quantity:
+  fr: "Quantité"
+  en: "Quantity"
+assets.price:
+  fr: "Cours"
+  en: "Price"
+assets.value:
+  fr: "Valeur"
+  en: "Value"
+assets.invested:
+  fr: "Investi"
+  en: "Invested"
+assets.gain:
+  fr: "+/- latente"
+  en: "Unrealized gain"
+assets.empty_title:
+  fr: "Aucun actif à afficher"
+  en: "No asset to show"
+assets.empty_text:
+  fr: "Aucune position pour ces filtres."
+  en: "No holding for these filters."
+settings.sidebar:
+  fr: "Barre latérale"
+  en: "Sidebar"
+settings.sidebar_help:
+  fr: "Pages affichées dans la barre latérale. Les pages masquées restent accessibles par leurs raccourcis."
+  en: "Pages shown in the sidebar. Hidden pages stay reachable through their shortcuts."
+
+# --- Transactions (RUST/10) ---------------------------------------------------
+common.all_feminine:
+  fr: "Toutes"
+  en: "All"
+transactions.empty:
+  fr: "Aucun mouvement pour ces filtres"
+  en: "No transaction for these filters"
+transactions.count:
+  fr: "%{count} mouvements"
+  en: "%{count} transactions"
+transactions.date:
+  fr: "Date"
+  en: "Date"
+transactions.value_date:
+  fr: "Date de valeur"
+  en: "Value date"
+transactions.description:
+  fr: "Libellé"
+  en: "Label"
+transactions.raw_description:
+  fr: "Libellé brut"
+  en: "Raw label"
+transactions.category:
+  fr: "Catégorie"
+  en: "Category"
+transactions.currency:
+  fr: "Devise"
+  en: "Currency"
+transactions.from:
+  fr: "Du"
+  en: "From"
+transactions.to:
+  fr: "Au"
+  en: "To"
+transactions.min:
+  fr: "Montant min"
+  en: "Min amount"
+transactions.max:
+  fr: "Montant max"
+  en: "Max amount"
+transactions.reset:
+  fr: "Réinitialiser"
+  en: "Reset"
+transactions.search_placeholder:
+  fr: "Rechercher un libellé…"
+  en: "Search a label…"
+transactions.total_in:
+  fr: "Entrées"
+  en: "In"
+transactions.total_out:
+  fr: "Sorties"
+  en: "Out"
+transactions.net:
+  fr: "Solde"
+  en: "Net"
+transactions.amount_hint:
+  fr: "Montants signés : une dépense est négative."
+  en: "Signed amounts: a spending is negative."
+transactions.selected:
+  fr: "%{count} sélectionné(s)"
+  en: "%{count} selected"
+transactions.choose_category:
+  fr: "Choisir une catégorie"
+  en: "Choose a category"
+transactions.apply:
+  fr: "Appliquer"
+  en: "Apply"
+transactions.deselect:
+  fr: "Désélectionner"
+  en: "Deselect"
+transactions.category_done:
+  fr: "Catégorie mise à jour pour %{count} mouvement(s)"
+  en: "Category updated for %{count} transaction(s)"
+transactions.category_failed:
+  fr: "Changement de catégorie impossible"
+  en: "Could not change the category"
+transactions.details:
+  fr: "Détail du mouvement"
+  en: "Transaction details"
+transactions.similar:
+  fr: "Mouvements similaires"
+  en: "Similar transactions"
+transactions.create_rule:
+  fr: "Créer une règle…"
+  en: "Create a rule…"
+transactions.import_batch:
+  fr: "Import"
+  en: "Import"
+transactions.fingerprint:
+  fr: "Empreinte"
+  en: "Fingerprint"
+transactions.pick_date:
+  fr: "jj/mm/aaaa"
+  en: "dd/mm/yyyy"
+transactions.owner:
+  fr: "Détenteur"
+  en: "Owner"
+
+# --- Cash flow (RUST/11) ------------------------------------------------------
+cashflow.total_in:
+  fr: "Entrées"
+  en: "In"
+cashflow.total_out:
+  fr: "Sorties"
+  en: "Out"
+cashflow.net:
+  fr: "Différence"
+  en: "Difference"
+cashflow.flows:
+  fr: "Flux du mois"
+  en: "Flows of the month"
+cashflow.categories:
+  fr: "Catégories"
+  en: "Categories"
+cashflow.budget:
+  fr: "Budget"
+  en: "Budget"
+cashflow.saving:
+  fr: "Épargne"
+  en: "Savings"
+cashflow.deficit:
+  fr: "Déficit"
+  en: "Deficit"
+cashflow.fixed_expenses:
+  fr: "Dépenses fixes"
+  en: "Fixed expenses"
+cashflow.other_expenses:
+  fr: "Autres dépenses"
+  en: "Other expenses"
+cashflow.budgets:
+  fr: "Objectifs budgétaires"
+  en: "Budget targets"
+cashflow.manage:
+  fr: "Gérer ›"
+  en: "Manage ›"
+cashflow.spent:
+  fr: "Réalisé"
+  en: "Spent"
+cashflow.budget_target:
+  fr: "Budget"
+  en: "Budget"
+cashflow.difference:
+  fr: "Écart"
+  en: "Difference"
+cashflow.progress:
+  fr: "Avancement"
+  en: "Progress"
+cashflow.days:
+  fr: "Dépenses par jour"
+  en: "Spending per day"
+cashflow.day_tooltip:
+  fr: "%{date} — %{amount} (%{count} mouvement(s))"
+  en: "%{date} — %{amount} (%{count} transaction(s))"
+cashflow.empty:
+  fr: "Aucun mouvement en %{month}"
+  en: "No transaction in %{month}"
+cashflow.empty_text:
+  fr: "Changez de mois ou de détenteur."
+  en: "Pick another month or owner."
+cashflow.panel_expenses:
+  fr: "Fixes / autres"
+  en: "Fixed / other"
+
+# --- Collapsible sections ----------------------------------------------------
+settings.general:
+  fr: "Général"
+  en: "General"
+settings.sections_open:
+  fr: "Sections repliables ouvertes par défaut"
+  en: "Collapsible sections open by default"
+settings.sections_open_help:
+  fr: "Par exemple « Dépenses par jour » et « Objectifs budgétaires » dans Flux. S'applique aux pages ouvertes ensuite."
+  en: "For example \"Spending per day\" and \"Budget targets\" in Cash flow. Applies to the pages opened afterwards."
+
+# --- Recap (RUST/12) ---------------------------------------------------------
+nav.recap_holdings:
+  fr: "Détentions"
+  en: "Holdings"
+recap.gross_debts:
+  fr: "Brut %{gross} · dettes %{debts}"
+  en: "Gross %{gross} · debts %{debts}"
+recap.net_at:
+  fr: "Net au %{date}"
+  en: "Net worth on %{date}"
+recap.net_evolution:
+  fr: "Évolution nette"
+  en: "Net change"
+recap.income:
+  fr: "Revenus"
+  en: "Income"
+recap.spending:
+  fr: "Dépenses courantes"
+  en: "Current spending"
+recap.difference:
+  fr: "Différence"
+  en: "Difference"
+recap.item:
+  fr: "Élément"
+  en: "Item"
+recap.per_month:
+  fr: "Par mois"
+  en: "Per month"
+recap.total:
+  fr: "Total"
+  en: "Total"
+recap.total_net:
+  fr: "Total (net)"
+  en: "Total (net)"
+recap.in_out:
+  fr: "Entrées et sorties"
+  en: "Inflows and outflows"
+recap.by_kind:
+  fr: "Évolution par nature"
+  en: "Change by kind"
+recap.by_type:
+  fr: "Évolution par type"
+  en: "Change by type"
+recap.see_details:
+  fr: "Voir le détail ›"
+  en: "See details ›"
+recap.budgets:
+  fr: "Respect des budgets"
+  en: "Budget compliance"
+recap.months_under:
+  fr: "%{under}/%{count} mois sous le budget"
+  en: "%{under}/%{count} months under budget"
+recap.empty:
+  fr: "Aucune donnée pour cette période"
+  en: "No data for this period"
+recap.empty_text:
+  fr: "Choisissez une autre année ou un autre détenteur."
+  en: "Pick another year or owner."
+recap.month:
+  fr: "Mois"
+  en: "Month"
+recap.label:
+  fr: "Libellé"
+  en: "Label"
+recap.amounts:
+  fr: "Initial → final"
+  en: "Start → end"
+recap.pct:
+  fr: "%"
+  en: "%"
+recap.kind_accounts:
+  fr: "Comptes"
+  en: "Accounts"
+recap.kind_assets:
+  fr: "Actifs"
+  en: "Assets"
+recap.kind_loans:
+  fr: "Emprunts"
+  en: "Loans"
+recap.owner:
+  fr: "Détenteur"
+  en: "Owner"
+recap.type:
+  fr: "Type"
+  en: "Type"
+recap.dates:
+  fr: "Dates"
+  en: "Dates"
+cashflow.enlarge:
+  fr: "Agrandir"
+  en: "Enlarge"
+
+# --- Administration (RUST/13) ------------------------------------------------
+admin.account_add:
+  fr: "Ajouter un compte"
+  en: "Add an account"
+admin.account_delete_title:
+  fr: "Supprimer ce compte ?"
+  en: "Delete this account?"
+admin.account_edit:
+  fr: "Modifier le compte"
+  en: "Edit the account"
+admin.account_in_use:
+  fr: "Suppression impossible : %{txs} mouvement(s) et %{balances} solde(s) rattachés. Clôturez plutôt le compte."
+  en: "Cannot delete: %{txs} transaction(s) and %{balances} balance(s) attached. Close the account instead."
+admin.account_name:
+  fr: "Nom du compte"
+  en: "Account name"
+admin.account_new:
+  fr: "Nouveau compte"
+  en: "New account"
+admin.account_similar:
+  fr: "Un autre compte a déjà ce nom et ces détenteurs."
+  en: "Another account already has this name and these owners."
+admin.account_type:
+  fr: "Type"
+  en: "Type"
+admin.accounts_empty:
+  fr: "Aucun détenteur"
+  en: "No owner"
+admin.accounts_empty_text:
+  fr: "Créez d'abord un détenteur (Administration › Détenteurs)."
+  en: "First create an owner (Administration › Owners)."
+admin.add_balance:
+  fr: "Ajouter un solde"
+  en: "Add a balance"
+admin.all_account_txs:
+  fr: "Tous les mouvements du compte ›"
+  en: "All the account's transactions ›"
+admin.amount:
+  fr: "Montant"
+  en: "Amount"
+admin.balance_exists:
+  fr: "Un solde existe déjà au %{date} : il sera remplacé."
+  en: "A balance already exists on %{date}: it will be replaced."
+admin.balance_saved:
+  fr: "Solde enregistré"
+  en: "Balance saved"
+admin.balances_chart:
+  fr: "Soldes"
+  en: "Balances"
+admin.balances_delete_message:
+  fr: "%{count} solde(s) seront supprimés définitivement."
+  en: "%{count} balance(s) will be deleted for good."
+admin.balances_delete_title:
+  fr: "Supprimer les soldes sélectionnés ?"
+  en: "Delete the selected balances?"
+admin.balances_deleted:
+  fr: "%{count} solde(s) supprimé(s)"
+  en: "%{count} balance(s) deleted"
+admin.balances_history:
+  fr: "Historique des soldes"
+  en: "Balance history"
+admin.bank:
+  fr: "Banque"
+  en: "Bank"
+admin.bank_delete_title:
+  fr: "Supprimer cette banque ?"
+  en: "Delete this bank?"
+admin.bank_edit:
+  fr: "Modifier la banque"
+  en: "Edit the bank"
+admin.bank_in_use:
+  fr: "Suppression impossible : %{accounts} compte(s) et %{formats} format(s) CSV rattachés."
+  en: "Cannot delete: %{accounts} account(s) and %{formats} CSV format(s) attached."
+admin.bank_name:
+  fr: "Nom"
+  en: "Name"
+admin.bank_new:
+  fr: "Nouvelle banque"
+  en: "New bank"
+admin.banks_empty:
+  fr: "Aucune banque"
+  en: "No bank"
+admin.banks_empty_text:
+  fr: "Ajoutez vos banques pour y rattacher des comptes."
+  en: "Add your banks to attach accounts to them."
+admin.blocked_until:
+  fr: "Bloqué jusqu'au"
+  en: "Blocked until"
+admin.click_to_edit:
+  fr: "Cliquez sur une ligne pour renommer ou supprimer."
+  en: "Click a row to rename or delete."
+admin.close:
+  fr: "Clôturer"
+  en: "Close"
+admin.close_message:
+  fr: "Le compte sera clôturé au %{date}. Ses soldes et mouvements sont conservés."
+  en: "The account will be closed on %{date}. Its balances and transactions are kept."
+admin.close_title:
+  fr: "Clôturer ce compte ?"
+  en: "Close this account?"
+admin.closed:
+  fr: "Clôturé"
+  en: "Closed"
+admin.closed_on:
+  fr: "Clôturé le"
+  en: "Closed on"
+admin.col_accounts:
+  fr: "Comptes"
+  en: "Accounts"
+admin.col_created:
+  fr: "Créé le"
+  en: "Created on"
+admin.col_csv_formats:
+  fr: "Formats CSV"
+  en: "CSV formats"
+admin.col_imports:
+  fr: "Imports"
+  en: "Imports"
+admin.col_loans:
+  fr: "Emprunts"
+  en: "Loans"
+admin.col_trades:
+  fr: "Opérations d'actifs"
+  en: "Asset trades"
+admin.country:
+  fr: "Pays"
+  en: "Country"
+admin.currency:
+  fr: "Devise"
+  en: "Currency"
+admin.date:
+  fr: "Date"
+  en: "Date"
+admin.delete:
+  fr: "Supprimer"
+  en: "Delete"
+admin.delete_failed:
+  fr: "Échec de la suppression"
+  en: "Deletion failed"
+admin.delete_message:
+  fr: "Cette action est définitive."
+  en: "This cannot be undone."
+admin.delete_selection:
+  fr: "Supprimer la sélection (%{count})"
+  en: "Delete the selection (%{count})"
+admin.details:
+  fr: "Détails"
+  en: "Details"
+admin.disabled:
+  fr: "Inactif"
+  en: "Disabled"
+admin.edit:
+  fr: "Modifier"
+  en: "Edit"
+admin.enabled:
+  fr: "Actif"
+  en: "Enabled"
+admin.error.country:
+  fr: "2 lettres (ex. FR, LU)"
+  en: "2 letters (e.g. FR, LU)"
+admin.error.currency:
+  fr: "3 lettres (ex. EUR)"
+  en: "3 letters (e.g. EUR)"
+admin.error.date_required:
+  fr: "Choisissez une date"
+  en: "Pick a date"
+admin.error.dates:
+  fr: "L'ouverture doit précéder la clôture"
+  en: "Opening must come before closing"
+admin.error.duplicate:
+  fr: "Ce nom existe déjà"
+  en: "This name already exists"
+admin.error.rate:
+  fr: "Entre 0 et 100 %"
+  en: "Between 0 and 100 %"
+admin.error.required:
+  fr: "Obligatoire"
+  en: "Required"
+admin.error.too_long:
+  fr: "60 caractères au plus"
+  en: "60 characters at most"
+admin.format_id:
+  fr: "Format"
+  en: "Format"
+admin.history_help:
+  fr: "Clic, cmd-clic ou maj-clic pour sélectionner. Les doublons consécutifs viennent souvent d'imports BoursoBank : vérifiez avant de supprimer."
+  en: "Click, cmd-click or shift-click to select. Consecutive duplicates often come from BoursoBank imports: check before deleting."
+admin.iban:
+  fr: "IBAN"
+  en: "IBAN"
+admin.iban_unusual:
+  fr: "Cet IBAN semble inhabituel (vérifiez-le) ; il sera enregistré quand même."
+  en: "This IBAN looks unusual (check it); it will be saved anyway."
+admin.import_batch:
+  fr: "Lot d'import"
+  en: "Import batch"
+admin.last_balance:
+  fr: "Dernier solde"
+  en: "Last balance"
+admin.last_txs:
+  fr: "Derniers mouvements"
+  en: "Last transactions"
+admin.no_accounts:
+  fr: "Aucun compte"
+  en: "No account"
+admin.no_balances:
+  fr: "Aucun solde"
+  en: "No balance"
+admin.no_bank:
+  fr: "Aucune banque"
+  en: "No bank"
+admin.no_duplicates:
+  fr: "Aucun doublon consécutif"
+  en: "No consecutive duplicate"
+admin.no_formats:
+  fr: "Aucun format CSV"
+  en: "No CSV format"
+admin.not_found:
+  fr: "Introuvable (supprimé ?)"
+  en: "Not found (deleted?)"
+admin.opened_on:
+  fr: "Ouvert le"
+  en: "Opened on"
+admin.owner_delete_title:
+  fr: "Supprimer ce détenteur ?"
+  en: "Delete this owner?"
+admin.owner_edit:
+  fr: "Modifier le détenteur"
+  en: "Edit the owner"
+admin.owner_in_use:
+  fr: "Suppression impossible : %{accounts} compte(s), %{trades} opération(s) d'actifs et %{loans} emprunt(s) rattachés."
+  en: "Cannot delete: %{accounts} account(s), %{trades} asset trade(s) and %{loans} loan(s) attached."
+admin.owner_name:
+  fr: "Nom"
+  en: "Name"
+admin.owner_new:
+  fr: "Nouveau détenteur"
+  en: "New owner"
+admin.owners:
+  fr: "Détenteurs"
+  en: "Owners"
+admin.owners_empty:
+  fr: "Aucun détenteur"
+  en: "No owner"
+admin.owners_empty_text:
+  fr: "Ajoutez les personnes qui détiennent comptes et actifs."
+  en: "Add the people who hold accounts and assets."
+admin.rate:
+  fr: "Taux d'intérêt (%)"
+  en: "Interest rate (%)"
+admin.reopen:
+  fr: "Rouvrir"
+  en: "Reopen"
+admin.reopen_message:
+  fr: "Le compte redevient ouvert."
+  en: "The account becomes open again."
+admin.reopen_title:
+  fr: "Rouvrir ce compte ?"
+  en: "Reopen this account?"
+admin.save_failed:
+  fr: "Échec de l'enregistrement"
+  en: "Saving failed"
+admin.saved:
+  fr: "Enregistré"
+  en: "Saved"
+admin.select_duplicates:
+  fr: "Sélectionner les doublons consécutifs"
+  en: "Select consecutive duplicates"
+admin.show_closed:
+  fr: "Afficher les comptes clôturés"
+  en: "Show closed accounts"
+admin.source:
+  fr: "Source"
+  en: "Source"
+admin.state:
+  fr: "État"
+  en: "State"
+nav.admin_account_detail:
+  fr: "Compte"
+  en: "Account"
+nav.admin_bank_detail:
+  fr: "Banque"
+  en: "Bank"
+
+# --- Categories and budgets (RUST/14) ----------------------------------------
+admin.actions:
+  fr: "Actions"
+  en: "Actions"
+admin.budget_average:
+  fr: "Dépense moyenne sur 12 mois : %{amount}"
+  en: "Average spend over 12 months: %{amount}"
+admin.budget_delete_message:
+  fr: "L'objectif de « %{category} » sera supprimé (la catégorie et ses mouvements restent)."
+  en: "The target of \"%{category}\" will be deleted (the category and its transactions stay)."
+admin.budget_delete_title:
+  fr: "Supprimer cet objectif ?"
+  en: "Delete this target?"
+admin.budget_edit:
+  fr: "Modifier l'objectif"
+  en: "Edit the target"
+admin.budget_monthly:
+  fr: "Budget mensuel"
+  en: "Monthly budget"
+admin.budget_new:
+  fr: "Nouvel objectif"
+  en: "New target"
+admin.budget_per_month:
+  fr: "Budget/mois"
+  en: "Budget/month"
+admin.budgets_empty:
+  fr: "Aucun objectif budgétaire"
+  en: "No budget target"
+admin.budgets_empty_text:
+  fr: "Fixez un budget mensuel par catégorie : Flux et Récap montrent ensuite s'il est respecté."
+  en: "Set a monthly budget per category: Cash flow and Recap then show whether it is kept."
+admin.categorize:
+  fr: "Catégoriser ›"
+  en: "Categorize ›"
+admin.category_budget_goes:
+  fr: "Son objectif budgétaire sera supprimé aussi."
+  en: "Its budget target will be deleted too."
+admin.category_delete_title:
+  fr: "Supprimer cette catégorie ?"
+  en: "Delete this category?"
+admin.category_edit:
+  fr: "Modifier la catégorie"
+  en: "Edit the category"
+admin.category_merge:
+  fr: "Fusionner et supprimer"
+  en: "Merge and delete"
+admin.category_merge_message:
+  fr: "Les %{txs} mouvement(s) passeront dans « %{target} », puis la catégorie sera supprimée (avec son objectif budgétaire)."
+  en: "The %{txs} transaction(s) will move to \"%{target}\", then the category will be deleted (with its budget target)."
+admin.category_name:
+  fr: "Nom"
+  en: "Name"
+admin.category_new:
+  fr: "Nouvelle catégorie"
+  en: "New category"
+admin.category_reassign:
+  fr: "Réaffecter les mouvements à"
+  en: "Move the transactions to"
+admin.category_rules_deleted:
+  fr: "Vers « Non catégorisé », ses règles seront supprimées."
+  en: "To \"Uncategorized\", its rules will be deleted."
+admin.category_rules_follow:
+  fr: "Ses règles suivront la catégorie choisie."
+  en: "Its rules will follow the chosen category."
+admin.category_used:
+  fr: "%{txs} mouvement(s) et %{rules} règle(s) utilisent cette catégorie."
+  en: "%{txs} transaction(s) and %{rules} rule(s) use this category."
+admin.col_rules:
+  fr: "Règles"
+  en: "Rules"
+admin.col_txs:
+  fr: "Mouvements"
+  en: "Transactions"
+admin.deleted:
+  fr: "Supprimé"
+  en: "Deleted"
+admin.error.positive:
+  fr: "Doit être supérieur à 0"
+  en: "Must be above 0"
+admin.flag_fixed:
+  fr: "Fixe"
+  en: "Fixed"
+admin.flag_fixed_help:
+  fr: "Fixe : frais fixes (camembert « Dépenses fixes » de Flux, Frais fixes, exclues des Vacances)."
+  en: "Fixed: fixed charges (Cash flow \"Fixed expenses\" pie, Fixed charges, left out of Holidays)."
+admin.flag_income:
+  fr: "Revenu"
+  en: "Income"
+admin.flag_income_help:
+  fr: "Revenu : entrées du Récap, salaire de la Prévision, exclus des Vacances."
+  en: "Income: Recap inflows, Forecast salary, left out of Holidays."
+admin.flag_transfer:
+  fr: "Virement"
+  en: "Transfer"
+admin.flag_transfer_help:
+  fr: "Virement : virement interne entre vos comptes (exclu des Vacances)."
+  en: "Transfer: internal transfer between your accounts (left out of Holidays)."
+admin.see_txs:
+  fr: "Voir les mouvements ›"
+  en: "See the transactions ›"
+admin.spent_this_month:
+  fr: "Dépensé ce mois"
+  en: "Spent this month"
+
+# --- Asset administration (RUST/15) ------------------------------------------
+asset.choose_product:
+  fr: "Choisir un produit"
+  en: "Choose a product"
+asset.code:
+  fr: "Code"
+  en: "Code"
+asset.code_help.CAR:
+  fr: "Identifiant libre (cours saisis à la main)"
+  en: "Free identifier (prices entered by hand)"
+asset.code_help.CRYPTO:
+  fr: "Ticker cryptoprices.cc (ex. BTC, ETH)"
+  en: "cryptoprices.cc ticker (e.g. BTC, ETH)"
+asset.code_help.ETF:
+  fr: "ISIN, ex. LU1681043599 (cours JustETF)"
+  en: "ISIN, e.g. LU1681043599 (JustETF price)"
+asset.code_help.GOLD:
+  fr: "Produit gold.fr"
+  en: "gold.fr product"
+asset.code_help.HOUSE:
+  fr: "Identifiant libre (cours saisis à la main)"
+  en: "Free identifier (prices entered by hand)"
+asset.code_help.SILVER:
+  fr: "Produit gold.fr"
+  en: "gold.fr product"
+asset.code_help.STOCK:
+  fr: "Code de la page boursorama.com/cours/… (ex. 1rPAI, AAPL)"
+  en: "Code of the boursorama.com/cours/… page (e.g. 1rPAI, AAPL)"
+asset.code_help.WATCH:
+  fr: "Identifiant libre (cours saisis à la main)"
+  en: "Free identifier (prices entered by hand)"
+asset.delete_message:
+  fr: "L'actif et ses cours seront supprimés définitivement."
+  en: "The asset and its prices will be deleted for good."
+asset.delete_title:
+  fr: "Supprimer cet actif ?"
+  en: "Delete this asset?"
+asset.edit:
+  fr: "Modifier l'actif"
+  en: "Edit the asset"
+asset.empty:
+  fr: "Aucun actif"
+  en: "No asset"
+asset.empty_text:
+  fr: "Ajoutez vos ETF, actions, cryptos, or, argent, montres, voitures ou biens immobiliers."
+  en: "Add your ETFs, stocks, cryptos, gold, silver, watches, cars or real estate."
+asset.error.code_taken:
+  fr: "Un actif de ce type a déjà ce code"
+  en: "An asset of this type already has this code"
+asset.error.delete_trade:
+  fr: "Impossible : une vente ultérieure ne serait plus couverte. Supprimez d'abord la vente."
+  en: "Not possible: a later sale would no longer be covered. Delete the sale first."
+asset.error.isin:
+  fr: "ISIN attendu : 2 lettres, 9 caractères, 1 chiffre (ex. LU1681043599)"
+  en: "ISIN expected: 2 letters, 9 characters, 1 digit (e.g. LU1681043599)"
+asset.error.negative:
+  fr: "Le prix et les frais ne peuvent pas être négatifs"
+  en: "Price and fees cannot be negative"
+asset.error.oversell:
+  fr: "Vente refusée : un détenteur vendrait plus qu'il ne détient à cette date."
+  en: "Sale refused: an owner would sell more than they hold on that date."
+asset.error.quantity:
+  fr: "La quantité doit être supérieure à 0"
+  en: "The quantity must be above 0"
+asset.evolution:
+  fr: "Évolution"
+  en: "Evolution"
+asset.fees:
+  fr: "Frais"
+  en: "Fees"
+asset.in_use:
+  fr: "Suppression impossible : %{trades} opération(s). Supprimez d'abord les opérations."
+  en: "Cannot delete: %{trades} trade(s). Delete the trades first."
+asset.label:
+  fr: "Libellé"
+  en: "Label"
+asset.label_default:
+  fr: "Vide : « %{label} »"
+  en: "Empty: \"%{label}\""
+asset.last_price:
+  fr: "Dernier cours"
+  en: "Last price"
+asset.new:
+  fr: "Nouvel actif"
+  en: "New asset"
+asset.no_prices:
+  fr: "Aucun cours"
+  en: "No price"
+asset.no_trades:
+  fr: "Aucune opération"
+  en: "No trade"
+asset.price:
+  fr: "Cours"
+  en: "Price"
+asset.price_exists:
+  fr: "Un cours existe déjà au %{date} : il sera remplacé."
+  en: "A price already exists on %{date}: it will be replaced."
+asset.price_saved:
+  fr: "Cours enregistré"
+  en: "Price saved"
+asset.prices:
+  fr: "Cours"
+  en: "Prices"
+asset.prices_delete_message:
+  fr: "%{count} cours seront supprimés définitivement."
+  en: "%{count} price(s) will be deleted for good."
+asset.prices_delete_title:
+  fr: "Supprimer les cours sélectionnés ?"
+  en: "Delete the selected prices?"
+asset.quantity:
+  fr: "Quantité"
+  en: "Quantity"
+asset.side:
+  fr: "Sens"
+  en: "Side"
+asset.total:
+  fr: "Total"
+  en: "Total"
+asset.trade_delete_title:
+  fr: "Supprimer cette opération ?"
+  en: "Delete this trade?"
+asset.trade_new:
+  fr: "Ajouter une opération"
+  en: "Add a trade"
+asset.trade_saved:
+  fr: "Opération enregistrée"
+  en: "Trade saved"
+asset.trades:
+  fr: "Opérations"
+  en: "Trades"
+asset.unit_price:
+  fr: "Prix unitaire"
+  en: "Unit price"
+asset.value:
+  fr: "Valeur"
+  en: "Value"
+nav.admin_asset_detail:
+  fr: "Actif"
+  en: "Asset"
+
+# --- Loans (RUST/16) ---------------------------------------------------------
+loans.borrowers:
+  fr: "Emprunteurs"
+  en: "Borrowers"
+loans.characteristics:
+  fr: "Emprunt"
+  en: "Loan"
+loans.current:
+  fr: "En cours"
+  en: "Current"
+loans.delete_message:
+  fr: "L'emprunt et ses %{count} paiement(s) enregistré(s) seront supprimés définitivement."
+  en: "The loan and its %{count} recorded payment(s) will be deleted for good."
+loans.delete_title:
+  fr: "Supprimer cet emprunt ?"
+  en: "Delete this loan?"
+loans.edit:
+  fr: "Modifier l'emprunt"
+  en: "Edit the loan"
+loans.empty:
+  fr: "Aucun emprunt"
+  en: "No loan"
+loans.empty_text:
+  fr: "Ajoutez vos emprunts pour voir le capital restant dû et un patrimoine net exact."
+  en: "Add your loans to see the principal still owed and an exact net worth."
+loans.end:
+  fr: "Fin"
+  en: "End"
+loans.error.amount:
+  fr: "Le montant doit être supérieur à 0"
+  en: "The amount must be above 0"
+loans.error.duplicate:
+  fr: "Un paiement de ce montant existe déjà à cette date"
+  en: "A payment of this amount already exists on that date"
+loans.error.rate:
+  fr: "Entre 0 et 30 %"
+  en: "Between 0 and 30 %"
+loans.error.term:
+  fr: "Nombre de mois entre 1 et 600"
+  en: "Number of months between 1 and 600"
+loans.error.tx_linked:
+  fr: "Ce mouvement est déjà lié à un autre paiement"
+  en: "This transaction is already linked to another payment"
+loans.interest_part:
+  fr: "Intérêts"
+  en: "Interest"
+loans.last_end:
+  fr: "Fin du dernier prêt"
+  en: "Last loan ends"
+loans.last_payment:
+  fr: "Dernier paiement"
+  en: "Last payment"
+loans.lender:
+  fr: "Prêteur"
+  en: "Lender"
+loans.linked_account:
+  fr: "Compte lié"
+  en: "Linked account"
+loans.linked_account_help:
+  fr: "Nécessaire pour retrouver les prélèvements dans les mouvements."
+  en: "Needed to find the debits among the transactions."
+loans.manage:
+  fr: "Gérer les emprunts ›"
+  en: "Manage the loans ›"
+loans.manage_one:
+  fr: "Gérer ›"
+  en: "Manage ›"
+loans.monthly_payment:
+  fr: "Mensualité"
+  en: "Installment"
+loans.months:
+  fr: "%{count} mois"
+  en: "%{count} months"
+loans.name:
+  fr: "Nom"
+  en: "Name"
+loans.new:
+  fr: "Nouvel emprunt"
+  en: "New loan"
+loans.no_account:
+  fr: "Aucun compte"
+  en: "No account"
+loans.no_lender:
+  fr: "Aucun prêteur"
+  en: "No lender"
+loans.number:
+  fr: "N°"
+  en: "No."
+loans.paid:
+  fr: "Payé"
+  en: "Paid"
+loans.paid_to_date:
+  fr: "Déjà remboursé"
+  en: "Repaid so far"
+loans.payments.ahead:
+  fr: "en avance"
+  en: "ahead"
+loans.payments.behind:
+  fr: "en retard"
+  en: "behind"
+loans.payments.count_last:
+  fr: "%{count} · dernier le %{date}"
+  en: "%{count} · last on %{date}"
+loans.payments.date_outside:
+  fr: "Date hors de la période de l'emprunt (enregistrée quand même)."
+  en: "Date outside the loan's period (saved anyway)."
+loans.payments.delete_message:
+  fr: "%{count} paiement(s) seront supprimés définitivement."
+  en: "%{count} payment(s) will be deleted for good."
+loans.payments.delete_title:
+  fr: "Supprimer les paiements sélectionnés ?"
+  en: "Delete the selected payments?"
+loans.payments.difference:
+  fr: "Écart"
+  en: "Difference"
+loans.payments.edit:
+  fr: "Modifier le paiement"
+  en: "Edit the payment"
+loans.payments.expected:
+  fr: "Attendu à date"
+  en: "Expected to date"
+loans.payments.from_txs:
+  fr: "Depuis les mouvements…"
+  en: "From the transactions…"
+loans.payments.from_txs_help:
+  fr: "Prélèvements du compte lié dont le montant correspond à la mensualité (±2 %), pas encore enregistrés."
+  en: "Debits of the linked account matching the installment (±2 %), not recorded yet."
+loans.payments.manage:
+  fr: "Gérer les paiements ›"
+  en: "Manage the payments ›"
+loans.payments.missing:
+  fr: "Échéances sans paiement : %{count} (%{months})"
+  en: "Installments without payment: %{count} (%{months})"
+loans.payments.missing_message:
+  fr: "%{count} paiement(s) théorique(s) seront enregistrés : %{months}."
+  en: "%{count} theoretical payment(s) will be recorded: %{months}."
+loans.payments.missing_title:
+  fr: "Enregistrer les échéances manquantes ?"
+  en: "Record the missing installments?"
+loans.payments.new:
+  fr: "Ajouter un paiement"
+  en: "Add a payment"
+loans.payments.no_candidates:
+  fr: "Aucun prélèvement correspondant à la mensualité n'a été trouvé."
+  en: "No debit matching the installment was found."
+loans.payments.no_linked_account:
+  fr: "Associez un compte à l'emprunt pour obtenir des suggestions."
+  en: "Link an account to the loan to get suggestions."
+loans.payments.no_tx:
+  fr: "Aucun mouvement lié"
+  en: "No linked transaction"
+loans.payments.none:
+  fr: "Aucun paiement"
+  en: "No payment"
+loans.payments.note:
+  fr: "Note"
+  en: "Note"
+loans.payments.record:
+  fr: "Enregistrer"
+  en: "Record"
+loans.payments.record_missing:
+  fr: "Enregistrer les échéances manquantes"
+  en: "Record the missing installments"
+loans.payments.record_n:
+  fr: "Enregistrer %{count} paiement(s)"
+  en: "Record %{count} payment(s)"
+loans.payments.recorded:
+  fr: "%{count} paiement(s) enregistré(s)"
+  en: "%{count} payment(s) recorded"
+loans.payments.recorded_title:
+  fr: "Paiements enregistrés (%{count})"
+  en: "Recorded payments (%{count})"
+loans.payments.saved:
+  fr: "Paiement enregistré"
+  en: "Payment saved"
+loans.payments.select_help:
+  fr: "Clic, cmd-clic ou maj-clic pour sélectionner (une ligne pour modifier)."
+  en: "Click, cmd-click or shift-click to select (one row to edit)."
+loans.payments.theoretical:
+  fr: "Échéance théorique"
+  en: "Theoretical installment"
+loans.payments.title:
+  fr: "Paiements"
+  en: "Payments"
+loans.payments.total_recorded:
+  fr: "Enregistré"
+  en: "Recorded"
+loans.payments.tx:
+  fr: "Mouvement lié"
+  en: "Linked transaction"
+loans.payments.tx_help:
+  fr: "Choisir un mouvement remplit la date et le montant."
+  en: "Choosing a transaction fills the date and the amount."
+loans.payments.up_to_date:
+  fr: "à jour"
+  en: "up to date"
+loans.principal:
+  fr: "Capital"
+  en: "Principal"
+loans.principal_part:
+  fr: "Capital"
+  en: "Principal"
+loans.progress:
+  fr: "Progression"
+  en: "Progress"
+loans.progress_months:
+  fr: "%{paid}/%{total} mois"
+  en: "%{paid}/%{total} months"
+loans.rate:
+  fr: "Taux annuel (%)"
+  en: "Yearly rate (%)"
+loans.rate_short:
+  fr: "Taux"
+  en: "Rate"
+loans.remaining:
+  fr: "Capital restant"
+  en: "Remaining"
+loans.remaining_chart:
+  fr: "Capital restant dû"
+  en: "Principal still owed"
+loans.remaining_today:
+  fr: "Aujourd'hui : %{amount} restant dû"
+  en: "Today: %{amount} still owed"
+loans.schedule:
+  fr: "Tableau d'amortissement"
+  en: "Amortization schedule"
+loans.see_tracking:
+  fr: "Voir le suivi ›"
+  en: "See the tracking ›"
+loans.start:
+  fr: "Début"
+  en: "Start"
+loans.start_help:
+  fr: "Date de la première échéance (premier prélèvement)."
+  en: "Date of the first installment (first debit)."
+loans.term:
+  fr: "Durée (mois)"
+  en: "Term (months)"
+loans.term_help:
+  fr: "Ex. 240 mois = 20 ans"
+  en: "E.g. 240 months = 20 years"
+loans.term_short:
+  fr: "Durée"
+  en: "Term"
+loans.term_years:
+  fr: "%{months} mois = %{years} ans"
+  en: "%{months} months = %{years} years"
+loans.total_cost:
+  fr: "Coût total"
+  en: "Total cost"
+loans.total_interest:
+  fr: "Intérêts totaux"
+  en: "Total interest"
+loans.total_monthly:
+  fr: "Mensualités / mois"
+  en: "Installments / month"
+loans.total_remaining:
+  fr: "Capital restant dû"
+  en: "Principal still owed"
+nav.admin_loan_detail:
+  fr: "Emprunt"
+  en: "Loan"
+nav.loan_detail:
+  fr: "Emprunt"
+  en: "Loan"
+
+# --- Prices: sources, automatic updates, API keys (RUST/17) ------------------
+price_source.manual:
+  fr: "Manuel"
+  en: "Manual"
+price_source.justetf:
+  fr: "JustETF"
+  en: "JustETF"
+price_source.eodhd:
+  fr: "EODHD"
+  en: "EODHD"
+price_source.coingecko:
+  fr: "CoinGecko"
+  en: "CoinGecko"
+price_source.metal_spot:
+  fr: "Spot × poids fin"
+  en: "Spot × fine weight"
+price_source.script:
+  fr: "Script"
+  en: "Script"
+fetch.already_running:
+  fr: "Une mise à jour des cours est déjà en cours."
+  en: "A price update is already running."
+fetch.nothing_to_do:
+  fr: "Les cours sont déjà à jour."
+  en: "Prices are already up to date."
+fetch.done:
+  fr: "Cours mis à jour : %{ok} OK, %{errors} erreur(s)"
+  en: "Prices updated: %{ok} OK, %{errors} error(s)"
+fetch.failed:
+  fr: "Mise à jour des cours impossible"
+  en: "Price update failed"
+fetch.running:
+  fr: "Mise à jour…"
+  en: "Updating…"
+fetch.update_all:
+  fr: "Mettre à jour les cours"
+  en: "Update prices"
+fetch.update_one:
+  fr: "Mettre à jour le cours"
+  en: "Update the price"
+fetch.failed_at:
+  fr: "dernière tentative"
+  en: "last attempt"
+fetch.updated_at:
+  fr: "à jour le %{when}"
+  en: "updated on %{when}"
+fetch.never:
+  fr: "Jamais mis à jour automatiquement"
+  en: "Never updated automatically"
+asset.price_source:
+  fr: "Source du cours"
+  en: "Price source"
+asset.source_code:
+  fr: "Code pour la source"
+  en: "Code for the source"
+asset.source_code_placeholder:
+  fr: "Vide : le code de l'actif"
+  en: "Empty: the asset code"
+asset.error.fine_weight:
+  fr: "Poids illisible (grammes, ex. 5,806)"
+  en: "Unreadable weight (grams, e.g. 5.806)"
+asset.source_help.manual:
+  fr: "Le cours est saisi à la main dans la fiche de l'actif."
+  en: "The price is typed in the asset page."
+asset.source_help.justetf:
+  fr: "ETF européens, par ISIN, en euros, avec l'historique. Sans clé d'API."
+  en: "European ETFs, by ISIN, in euros, with history. No API key."
+asset.source_help.eodhd:
+  fr: "Actions, ETF, fonds et indices du monde entier. Code TICKER.PLACE : MC.PA, AAPL.US, SAP.XETRA. Clé d'API gratuite à créer (Paramètres › Cours)."
+  en: "Stocks, ETFs, funds and indices worldwide. Code TICKER.EXCHANGE: MC.PA, AAPL.US, SAP.XETRA. Free API key to create (Settings › Prices)."
+asset.source_help.coingecko:
+  fr: "Cryptos, en euros, 365 jours d'historique. Le symbole (BTC) suffit : l'identifiant CoinGecko (bitcoin) est trouvé et enregistré à la première mise à jour."
+  en: "Crypto, in euros, 365 days of history. The symbol (BTC) is enough: the CoinGecko id (bitcoin) is found and saved at the first update."
+asset.source_help.metal_spot:
+  fr: "Cours spot de l'or ou de l'argent × poids de métal fin : la valeur du métal, sans la prime de la pièce. Sans clé d'API."
+  en: "Gold or silver spot price × fine metal weight: the value of the metal, without the coin premium. No API key."
+asset.source_help.script:
+  fr: "Cours récupéré par un script Lua (Paramètres › Cours des actifs › Scripts Lua)."
+  en: "Price fetched by a Lua script (Settings › Asset prices › Lua scripts)."
+asset.fine_weight:
+  fr: "Poids fin (g)"
+  en: "Fine weight (g)"
+asset.fine_weight_default:
+  fr: "Vide : %{grams} g (catalogue)"
+  en: "Empty: %{grams} g (catalog)"
+asset.test_source:
+  fr: "Tester"
+  en: "Test"
+settings.prices:
+  fr: "Cours des actifs"
+  en: "Asset prices"
+settings.fetch_enabled:
+  fr: "Mettre à jour les cours automatiquement (au démarrage, puis régulièrement)"
+  en: "Update prices automatically (at start-up, then regularly)"
+settings.fetch_interval:
+  fr: "Toutes les"
+  en: "Every"
+settings.fetch_summary:
+  fr: "Dernière mise à jour : %{when} — %{ok} à jour, %{errors} en erreur"
+  en: "Last update: %{when} — %{ok} up to date, %{errors} in error"
+settings.api_keys:
+  fr: "Clés d'API"
+  en: "API keys"
+settings.api_keys_help:
+  fr: "JustETF (ETF) et gold-api.com (or, argent) n'ont pas besoin de clé. Les clés sont enregistrées sur cet ordinateur seulement (local.json, à côté de la base), jamais dans la base."
+  en: "JustETF (ETFs) and gold-api.com (gold, silver) need no key. Keys are saved on this computer only (local.json, next to the database), never in the database."
+settings.key_placeholder:
+  fr: "Coller la clé ici"
+  en: "Paste the key here"
+settings.key_saved:
+  fr: "Clé enregistrée : %{key}"
+  en: "Saved key: %{key}"
+settings.key_none:
+  fr: "Aucune clé"
+  en: "No key"
+settings.create_key:
+  fr: "Créer une clé"
+  en: "Create a key"
+settings.provider.eodhd:
+  fr: "Actions, ETF, fonds, indices. Offre gratuite : 20 requêtes par jour (une par action et par jour), un an d'historique. Créer un compte gratuit, puis copier « API Token » depuis le tableau de bord."
+  en: "Stocks, ETFs, funds, indices. Free plan: 20 requests per day (one per stock per day), one year of history. Create a free account, then copy the “API Token” from the dashboard."
+settings.provider.coingecko:
+  fr: "Cryptos. Fonctionne sans clé, mais lentement (environ 5 requêtes par minute). Avec une clé « Demo » gratuite : plus rapide. Créer un compte, puis « Add new key » dans le tableau de bord développeur."
+  en: "Crypto. Works without a key, but slowly (about 5 requests per minute). With a free “Demo” key: faster. Create an account, then “Add new key” in the developer dashboard."
+
+# --- Price scripts and external programs (RUST/17b) ---------------------------
+price_source.command:
+  fr: "Programme"
+  en: "Program"
+asset.source_help.command:
+  fr: "Cours donné par un programme de cet ordinateur (Paramètres › Cours des actifs › Programmes externes)."
+  en: "Price given by a program of this computer (Settings › Asset prices › External programs)."
+settings.scripts:
+  fr: "Scripts Lua"
+  en: "Lua scripts"
+settings.open_scripts:
+  fr: "Ouvrir le dossier des scripts"
+  en: "Open the scripts folder"
+settings.reload_scripts:
+  fr: "Actualiser"
+  en: "Refresh"
+settings.scripts_help:
+  fr: "Un script Lua récupère un cours sur un site web (prix d'une pièce avec la prime, cote d'une montre…). Les scripts fournis peuvent être personnalisés : une copie modifiable est créée dans le dossier des scripts et remplace celui fourni. Les scripts s'exécutent sans accès aux fichiers de l'ordinateur."
+  en: "A Lua script fetches a price on a web site (price of a coin with its premium, value of a watch…). Bundled scripts can be customized: an editable copy is created in the scripts folder and replaces the bundled one. Scripts run without access to the computer's files."
+settings.script_bundled:
+  fr: "Fourni"
+  en: "Bundled"
+settings.script_user:
+  fr: "Personnel"
+  en: "Yours"
+settings.customize_script:
+  fr: "Personnaliser"
+  en: "Customize"
+settings.programs:
+  fr: "Programmes externes"
+  en: "External programs"
+settings.add_program:
+  fr: "Ajouter un programme"
+  en: "Add a program"
+settings.edit_program:
+  fr: "Modifier le programme"
+  en: "Edit the program"
+settings.programs_help:
+  fr: "N'importe quel programme de cet ordinateur (Ruby, Python, script shell, passage par un VPN…) peut donner des cours. Paraige lui envoie l'actif en JSON sur son entrée standard et lit les cours en JSON sur sa sortie standard. Les programmes sont enregistrés sur cet ordinateur seulement (local.json), jamais dans la base."
+  en: "Any program of this computer (Ruby, Python, shell script, going through a VPN…) can give prices. Paraige sends it the asset as JSON on its standard input and reads the prices as JSON on its standard output. Programs are saved on this computer only (local.json), never in the database."
+settings.programs_contract:
+  fr: "Entrée : {\"version\":1, \"asset\":{\"id\":12, \"code\":\"…\", \"name\":\"…\", \"type\":\"GOLD\", \"currency\":\"EUR\"}, \"from\":\"2026-11-18\", \"to\":\"2026-12-02\"}  —  Sortie : {\"price\":\"515.10\"} ou {\"prices\":[{\"date\":\"2026-12-01\", \"price\":\"512.40\"}]}  —  Erreur : code de sortie non nul, message sur la sortie d'erreur."
+  en: "Input: {\"version\":1, \"asset\":{\"id\":12, \"code\":\"…\", \"name\":\"…\", \"type\":\"GOLD\", \"currency\":\"EUR\"}, \"from\":\"2026-11-18\", \"to\":\"2026-12-02\"}  —  Output: {\"price\":\"515.10\"} or {\"prices\":[{\"date\":\"2026-12-01\", \"price\":\"512.40\"}]}  —  Error: non-zero exit code, message on the error output."
+settings.program_used:
+  fr: "%{count} actif(s)"
+  en: "%{count} asset(s)"
+settings.delete_program:
+  fr: "Supprimer le programme ?"
+  en: "Delete the program?"
+settings.delete_program_message:
+  fr: "%{count} actif(s) l'utilisent : leur cours ne sera plus mis à jour tant que vous ne changez pas leur source."
+  en: "%{count} asset(s) use it: their price will no longer be updated until you change their source."
+settings.program_name:
+  fr: "Nom"
+  en: "Name"
+settings.program_name_help:
+  fr: "Lettres, chiffres, - et _. Il ne pourra plus être changé."
+  en: "Letters, digits, - and _. It cannot be changed afterwards."
+settings.program_path:
+  fr: "Programme"
+  en: "Program"
+settings.program_args:
+  fr: "Arguments"
+  en: "Arguments"
+settings.program_args_help:
+  fr: "Séparés par des espaces ; entre guillemets s'ils contiennent des espaces."
+  en: "Separated by spaces; in quotes if they contain spaces."
+settings.program_timeout:
+  fr: "Délai maximal (secondes)"
+  en: "Time limit (seconds)"
+settings.program_warning:
+  fr: "Le programme s'exécute avec vos droits : n'ajoutez que des programmes de confiance."
+  en: "The program runs with your rights: only add programs you trust."
+settings.error.program_name:
+  fr: "Nom invalide : lettres, chiffres, - et _ (40 caractères au plus)."
+  en: "Invalid name: letters, digits, - and _ (40 characters at most)."
+settings.error.program_taken:
+  fr: "Un programme porte déjà ce nom."
+  en: "A program already has this name."
+settings.error.program_timeout:
+  fr: "Entre 1 et 3600 secondes."
+  en: "Between 1 and 3600 seconds."
+
+# --- Categorization (RUST/18) -------------------------------------------------
+categorization.help:
+  fr: "Les mouvements sans catégorie, regroupés par libellé. Paraige propose une catégorie quand une règle s'applique ou quand des libellés identiques ou proches ont déjà été catégorisés : rien n'est enregistré sans votre validation."
+  en: "Transactions without a category, grouped by label. Paraige proposes a category when a rule applies or when identical or similar labels were already categorized: nothing is saved without your validation."
+categorization.tab_todo:
+  fr: "À catégoriser (%{count})"
+  en: "To categorize (%{count})"
+categorization.tab_rules:
+  fr: "Règles (%{count})"
+  en: "Rules (%{count})"
+categorization.grouped:
+  fr: "Par libellé"
+  en: "By label"
+categorization.detailed:
+  fr: "Mouvement par mouvement"
+  en: "One by one"
+categorization.label:
+  fr: "Libellé"
+  en: "Label"
+categorization.count:
+  fr: "Nb"
+  en: "Count"
+categorization.total:
+  fr: "Total"
+  en: "Total"
+categorization.last:
+  fr: "Dernier"
+  en: "Latest"
+categorization.proposal:
+  fr: "Proposition"
+  en: "Proposal"
+categorization.nothing_left:
+  fr: "Tous les mouvements sont catégorisés."
+  en: "Every transaction is categorized."
+categorization.proposals_help:
+  fr: "Propositions sûres : une règle, ou un libellé toujours catégorisé pareil."
+  en: "Sure proposals: a rule, or a label always categorized the same way."
+categorization.validate_sure:
+  fr: "Valider les propositions sûres (%{count})"
+  en: "Validate the sure proposals (%{count})"
+categorization.validate_sure_title:
+  fr: "Valider les propositions sûres ?"
+  en: "Validate the sure proposals?"
+categorization.validate_sure_message:
+  fr: "%{count} mouvement(s) recevront la catégorie proposée."
+  en: "%{count} transaction(s) will get the proposed category."
+categorization.validate:
+  fr: "Valider"
+  en: "Validate"
+categorization.validate_selection:
+  fr: "Valider les propositions (%{count})"
+  en: "Validate the proposals (%{count})"
+categorization.reason_rule:
+  fr: "règle"
+  en: "rule"
+categorization.reason_same:
+  fr: "%{count}/%{total} identiques"
+  en: "%{count}/%{total} identical"
+categorization.reason_similar:
+  fr: "%{count}/%{total} « %{words} »"
+  en: "%{count}/%{total} “%{words}”"
+categorization.new_rule:
+  fr: "Nouvelle règle"
+  en: "New rule"
+categorization.pattern:
+  fr: "Motif"
+  en: "Pattern"
+categorization.pattern_placeholder:
+  fr: "ex. CB CARREFOUR"
+  en: "e.g. CB CARREFOUR"
+categorization.compared_to:
+  fr: "→ comparé à : %{pattern}"
+  en: "→ compared to: %{pattern}"
+categorization.match_type:
+  fr: "Type"
+  en: "Type"
+categorization.preview_hits:
+  fr: "%{count} mouvement(s) seront catégorisés"
+  en: "%{count} transaction(s) will be categorized"
+categorization.preview_categorized:
+  fr: "(%{count} déjà catégorisés correspondent aussi : ils ne changent pas)"
+  en: "(%{count} already categorized match too: they do not change)"
+categorization.broad_rule:
+  fr: "Motif très large : il touche plus de 30 % de tous les mouvements."
+  en: "Very broad pattern: it matches more than 30 % of all transactions."
+categorization.create_rule:
+  fr: "Créer la règle et catégoriser (%{count})"
+  en: "Create the rule and categorize (%{count})"
+categorization.rule_created:
+  fr: "Règle créée, %{count} mouvement(s) catégorisés"
+  en: "Rule created, %{count} transaction(s) categorized"
+categorization.error.pattern:
+  fr: "Motif trop court (2 caractères au moins une fois normalisé)."
+  en: "Pattern too short (at least 2 characters once normalized)."
+categorization.error.category:
+  fr: "Choisissez une catégorie."
+  en: "Choose a category."
+categorization.suggestions:
+  fr: "Règles suggérées"
+  en: "Suggested rules"
+categorization.min_support:
+  fr: "Mouvements au moins"
+  en: "At least"
+categorization.no_suggestion:
+  fr: "Aucune suggestion pour ce seuil."
+  en: "No suggestion for this threshold."
+categorization.use:
+  fr: "Utiliser"
+  en: "Use"
+categorization.rules_search:
+  fr: "Rechercher un motif ou une catégorie"
+  en: "Search a pattern or a category"
+categorization.rules_help:
+  fr: "Correspondances : mouvements (toutes catégories) dont le libellé correspond à la règle. Une règle catégorise les mouvements importés ; elle ne change jamais une catégorie choisie à la main."
+  en: "Matches: transactions (any category) whose label matches the rule. A rule categorizes imported transactions; it never changes a category chosen by hand."
+categorization.hits:
+  fr: "Correspondances"
+  en: "Matches"
+categorization.created:
+  fr: "Créée le"
+  en: "Created"
+categorization.no_rule:
+  fr: "Aucune règle."
+  en: "No rule."
+categorization.test_rule:
+  fr: "Tester"
+  en: "Test"
+categorization.edit_rule:
+  fr: "Modifier la règle"
+  en: "Edit the rule"
+categorization.edit_rule_help:
+  fr: "Les mouvements déjà catégorisés ne changent pas."
+  en: "Transactions already categorized do not change."
+categorization.delete_rules_title:
+  fr: "Supprimer les règles ?"
+  en: "Delete the rules?"
+categorization.delete_rules_message:
+  fr: "%{count} règle(s) supprimée(s). Les mouvements gardent leur catégorie."
+  en: "%{count} rule(s) deleted. Transactions keep their category."
+categorization.analyzing:
+  fr: "Analyse des libellés en cours…"
+  en: "Analyzing the labels…"
+
+# --- Formats CSV (RUST/20) -----------------------------------------------
+nav.csv_format_editor:
+  fr: "Format CSV"
+  en: "CSV format"
+nav.csv_format_wizard:
+  fr: "Assistant de format CSV"
+  en: "CSV format wizard"
+csv_format.wizard_title:
+  fr: "Nouveau format (assistant)"
+  en: "New format (wizard)"
+csv_format.new_wizard:
+  fr: "Nouveau format (assistant)"
+  en: "New format (wizard)"
+csv_format.new_editor:
+  fr: "Nouveau format (éditeur)"
+  en: "New format (editor)"
+csv_format.import_json:
+  fr: "Importer un JSON…"
+  en: "Import a JSON…"
+csv_format.import:
+  fr: "Importer"
+  en: "Import"
+csv_format.import_help:
+  fr: "Collez la définition JSON d'un format (exportée depuis Paraige ou l'ancienne application). Elle est vérifiée puis ajoutée à cette banque, active."
+  en: "Paste the JSON definition of a format (exported from Paraige or the former app). It is checked, then added to this bank, enabled."
+csv_format.imported:
+  fr: "Format importé"
+  en: "Format imported"
+csv_format.card_help:
+  fr: "Seuls les formats actifs servent à reconnaître un fichier à l'import."
+  en: "Only enabled formats are used to recognize a file on import."
+csv_format.enabled_short:
+  fr: "Actif"
+  en: "On"
+csv_format.updated:
+  fr: "Modifié le"
+  en: "Updated"
+csv_format.test:
+  fr: "Tester"
+  en: "Test"
+csv_format.duplicate:
+  fr: "Dupliquer"
+  en: "Duplicate"
+csv_format.duplicated:
+  fr: "Copie créée (inactive)"
+  en: "Copy created (disabled)"
+csv_format.export:
+  fr: "Exporter"
+  en: "Export"
+csv_format.copy:
+  fr: "Copier"
+  en: "Copy"
+csv_format.copied:
+  fr: "JSON copié dans le presse-papiers"
+  en: "JSON copied to the clipboard"
+csv_format.delete_title:
+  fr: "Supprimer le format ?"
+  en: "Delete the format?"
+csv_format.delete_message:
+  fr: "Le format %{id} sera supprimé."
+  en: "The format %{id} will be deleted."
+csv_format.delete_used:
+  fr: "Le format %{id} a servi à %{count} import(s). Ces imports et leurs mouvements sont conservés ; ils ne gardent que le nom du format."
+  en: "The format %{id} was used by %{count} import(s). These imports and their transactions are kept; they only keep the format's name."
+csv_format.saved:
+  fr: "Format enregistré"
+  en: "Format saved"
+csv_format.leave_title:
+  fr: "Abandonner les modifications ?"
+  en: "Discard the changes?"
+csv_format.leave_message:
+  fr: "Les modifications de ce format ne sont pas enregistrées."
+  en: "The changes to this format are not saved."
+csv_format.leave_confirm:
+  fr: "Abandonner"
+  en: "Discard"
+csv_format.view_json:
+  fr: "Voir le JSON"
+  en: "View JSON"
+csv_format.json:
+  fr: "Définition JSON"
+  en: "JSON definition"
+csv_format.choose_file:
+  fr: "Choisir un fichier CSV…"
+  en: "Choose a CSV file…"
+csv_format.no_sample:
+  fr: "Aucun fichier d'exemple (ou déposez un CSV sur la page)"
+  en: "No sample file (or drop a CSV on the page)"
+csv_format.encoding:
+  fr: "encodage"
+  en: "encoding"
+csv_format.preview:
+  fr: "Aperçu"
+  en: "Preview"
+csv_format.raw_preview:
+  fr: "Fichier"
+  en: "File"
+csv_format.preview_help:
+  fr: "Choisissez un fichier d'exemple : l'aperçu se met à jour à chaque modification."
+  en: "Choose a sample file: the preview updates on every change."
+csv_format.rows_ok:
+  fr: "%{count} ligne(s) lue(s)"
+  en: "%{count} row(s) read"
+csv_format.rows_skipped:
+  fr: "%{count} ignorée(s)"
+  en: "%{count} skipped"
+csv_format.skipped_line:
+  fr: "Ligne %{line} : %{reason}"
+  en: "Line %{line}: %{reason}"
+csv_format.more_rows:
+  fr: "… et %{count} autre(s) ligne(s)"
+  en: "… and %{count} more row(s)"
+csv_format.col.date:
+  fr: "Date"
+  en: "Date"
+csv_format.col.value_date:
+  fr: "Valeur"
+  en: "Value"
+csv_format.col.label:
+  fr: "Libellé"
+  en: "Label"
+csv_format.col.currency:
+  fr: "Devise"
+  en: "Currency"
+csv_format.col.amount:
+  fr: "Montant"
+  en: "Amount"
+csv_format.col.balance:
+  fr: "Solde"
+  en: "Balance"
+csv_format.col.operation:
+  fr: "Opération"
+  en: "Operation"
+csv_format.section.identification:
+  fr: "Identification"
+  en: "Identification"
+csv_format.section.csv:
+  fr: "Lecture du fichier"
+  en: "File reading"
+csv_format.section.columns:
+  fr: "Colonnes"
+  en: "Columns"
+csv_format.section.dates:
+  fr: "Dates"
+  en: "Dates"
+csv_format.section.amounts:
+  fr: "Montants"
+  en: "Amounts"
+csv_format.section.label:
+  fr: "Libellé"
+  en: "Label"
+csv_format.section.filters:
+  fr: "Filtres"
+  en: "Filters"
+csv_format.section.transforms:
+  fr: "Transformations du libellé"
+  en: "Label transformations"
+csv_format.section.detection:
+  fr: "Détection automatique"
+  en: "Automatic detection"
+csv_format.section.roles:
+  fr: "Rôle des colonnes"
+  en: "Column roles"
+csv_format.id:
+  fr: "Identifiant"
+  en: "Identifier"
+csv_format.id_taken:
+  fr: "Cet identifiant est déjà utilisé par un autre format."
+  en: "This identifier is already used by another format."
+csv_format.enabled:
+  fr: "Actif"
+  en: "Enabled"
+csv_format.enabled_help:
+  fr: "Un format inactif n'est jamais proposé à l'import."
+  en: "A disabled format is never offered on import."
+csv_format.fixed_currency:
+  fr: "Devise par défaut"
+  en: "Default currency"
+csv_format.fixed_currency_help:
+  fr: "Utilisée quand le fichier n'a pas de colonne devise (ou qu'elle est vide)."
+  en: "Used when the file has no currency column (or it is empty)."
+csv_format.balance_mode:
+  fr: "Solde"
+  en: "Balance"
+csv_format.balance.auto:
+  fr: "Auto"
+  en: "Auto"
+csv_format.balance.per_row:
+  fr: "Par ligne"
+  en: "Per row"
+csv_format.balance.latest_only:
+  fr: "Dernier seulement"
+  en: "Latest only"
+csv_format.balance_help:
+  fr: "Auto : si toutes les lignes ont le même solde, c'est le solde à la date d'export, et un seul point est créé (cas Boursobank)."
+  en: "Auto: if every row has the same balance, it is the balance on the export date, and a single point is created (Boursobank case)."
+csv_format.delimiter:
+  fr: "Séparateur de colonnes"
+  en: "Column delimiter"
+csv_format.tab:
+  fr: "Tabulation"
+  en: "Tab"
+csv_format.quote:
+  fr: "Guillemet"
+  en: "Quote"
+csv_format.has_header:
+  fr: "La première ligne contient les noms de colonnes"
+  en: "The first line holds the column names"
+csv_format.trim_cells:
+  fr: "Retirer les espaces autour des cellules"
+  en: "Trim the cells"
+csv_format.skip_empty_lines:
+  fr: "Ignorer les lignes vides"
+  en: "Skip empty lines"
+csv_format.allow_variable_columns:
+  fr: "Accepter un nombre de colonnes variable"
+  en: "Allow a variable number of columns"
+csv_format.skip_first_lines:
+  fr: "Lignes à ignorer au début"
+  en: "Lines to skip at the start"
+csv_format.not_a_number:
+  fr: "Nombre entier attendu"
+  en: "Whole number expected"
+csv_format.amount_mode:
+  fr: "Montant"
+  en: "Amount"
+csv_format.amount_signed:
+  fr: "Une colonne signée"
+  en: "One signed column"
+csv_format.amount_debit_credit:
+  fr: "Débit / Crédit"
+  en: "Debit / Credit"
+csv_format.no_column:
+  fr: "— (aucune)"
+  en: "— (none)"
+csv_format.add_pattern:
+  fr: "Ajouter un motif"
+  en: "Add a pattern"
+csv_format.pattern_unsupported:
+  fr: "Motif non pris en charge"
+  en: "Unsupported pattern"
+csv_format.patterns_help:
+  fr: "Motifs Java, essayés dans l'ordre : dd (jour), MM (mois), yyyy ou yy (année), HH:mm:ss (heure, ignorée). Ex. dd/MM/yyyy, yyyy-MM-dd."
+  en: "Java patterns, tried in order: dd (day), MM (month), yyyy or yy (year), HH:mm:ss (time, ignored). E.g. dd/MM/yyyy, yyyy-MM-dd."
+csv_format.default_value_date:
+  fr: "Sans date de valeur, reprendre la date d'opération"
+  en: "Without value date, use the booking date"
+csv_format.decimal_separator:
+  fr: "Séparateur décimal"
+  en: "Decimal separator"
+csv_format.thousands_separator:
+  fr: "Séparateur de milliers"
+  en: "Thousands separator"
+csv_format.none:
+  fr: "Aucun"
+  en: "None"
+csv_format.space:
+  fr: "Espace"
+  en: "Space"
+csv_format.sign_policy:
+  fr: "Signe"
+  en: "Sign"
+csv_format.sign.as_is:
+  fr: "Tel quel"
+  en: "As is"
+csv_format.sign.parenthesis:
+  fr: "Négatif si entre parenthèses"
+  en: "Negative in parentheses"
+csv_format.sign.invert:
+  fr: "Inverser"
+  en: "Invert"
+csv_format.credit_debit_policy:
+  fr: "Signes débit / crédit"
+  en: "Debit / credit signs"
+csv_format.cd.positive_negative:
+  fr: "Crédit positif, débit négatif"
+  en: "Credit positive, debit negative"
+csv_format.cd.as_is:
+  fr: "Tels quels"
+  en: "As is"
+csv_format.cd.negative_positive:
+  fr: "Crédit négatif, débit positif"
+  en: "Credit negative, debit positive"
+csv_format.cleanup:
+  fr: "Nettoyage"
+  en: "Clean-up"
+csv_format.cleanup.none:
+  fr: "Aucun"
+  en: "None"
+csv_format.cleanup.trim:
+  fr: "Espaces aux bords"
+  en: "Trim"
+csv_format.cleanup.normalize:
+  fr: "Espaces multiples"
+  en: "Multiple spaces"
+csv_format.cleanup.regex:
+  fr: "Expression régulière"
+  en: "Regular expression"
+csv_format.regex:
+  fr: "Expression régulière"
+  en: "Regular expression"
+csv_format.replacement:
+  fr: "Remplacement"
+  en: "Replacement"
+csv_format.date_override:
+  fr: "Date d'opération lue dans le libellé"
+  en: "Booking date read in the label"
+csv_format.token_pattern:
+  fr: "Motif de la date"
+  en: "Date pattern"
+csv_format.always_before:
+  fr: "Jamais après la date du fichier (sinon année précédente)"
+  en: "Never after the file's date (otherwise previous year)"
+csv_format.date_override_help:
+  fr: "Ex. « CB BOULANGERIE 30.12 » : expression (\\d{2}\\.\\d{2})$ et motif dd.MM. Le groupe 1 est la date ; l'année éventuelle est ignorée."
+  en: "E.g. \"CB BAKERY 30.12\": expression (\\d{2}\\.\\d{2})$ and pattern dd.MM. Group 1 is the date; a year in it is ignored."
+csv_format.filter.amount_non_zero:
+  fr: "Montant présent"
+  en: "Amount present"
+csv_format.filter.op_include:
+  fr: "Opérations gardées"
+  en: "Operations kept"
+csv_format.filter.op_exclude:
+  fr: "Opérations exclues"
+  en: "Operations excluded"
+csv_format.filter.desc_regex_exclude:
+  fr: "Libellés exclus (expression)"
+  en: "Labels excluded (expression)"
+csv_format.ignore_case:
+  fr: "Ignorer la casse"
+  en: "Ignore case"
+csv_format.filters_help:
+  fr: "Une ligne n'est gardée que si elle passe tous les filtres. Opérations : valeurs séparées par des virgules (ex. DOM, ARR)."
+  en: "A row is kept only if it passes every filter. Operations: comma-separated values (e.g. DOM, ARR)."
+csv_format.transform.normalize:
+  fr: "Réduire les espaces"
+  en: "Collapse spaces"
+csv_format.transform.regex:
+  fr: "Remplacer (expression)"
+  en: "Replace (expression)"
+csv_format.transforms_help:
+  fr: "Appliquées dans l'ordre au libellé. Expressions en syntaxe Java ; $1 dans le remplacement reprend le groupe 1."
+  en: "Applied in order to the label. Java-syntax expressions; $1 in the replacement is group 1."
+csv_format.min_columns:
+  fr: "Colonnes min."
+  en: "Min. columns"
+csv_format.max_columns:
+  fr: "Colonnes max."
+  en: "Max. columns"
+csv_format.signature:
+  fr: "Noms de colonnes caractéristiques"
+  en: "Characteristic column names"
+csv_format.fill_signature:
+  fr: "Remplir depuis l'en-tête de l'exemple"
+  en: "Fill from the sample's header"
+csv_format.signature_help:
+  fr: "Séparés par des virgules. À l'import, le format dont l'en-tête contient le plus de ces noms est choisi."
+  en: "Comma-separated. On import, the format whose header contains the most of these names is chosen."
+csv_format.place.cleanup:
+  fr: "nettoyage du libellé"
+  en: "label clean-up"
+csv_format.place.date_override:
+  fr: "date dans le libellé"
+  en: "date in the label"
+csv_format.place.filter:
+  fr: "filtre %{n}"
+  en: "filter %{n}"
+csv_format.place.transform:
+  fr: "transformation %{n}"
+  en: "transformation %{n}"
+csv_format.error.id:
+  fr: "Identifiant invalide : lettres majuscules, chiffres et _ uniquement"
+  en: "Invalid identifier: upper-case letters, digits and _ only"
+csv_format.error.amount_column:
+  fr: "Il faut une colonne montant, ou une colonne débit / crédit"
+  en: "An amount column, or a debit / credit column, is needed"
+csv_format.error.no_date_pattern:
+  fr: "Il faut au moins un motif de date"
+  en: "At least one date pattern is needed"
+csv_format.error.date_pattern:
+  fr: "Motif de date non pris en charge"
+  en: "Unsupported date pattern"
+csv_format.error.index:
+  fr: "Numéro de colonne trop grand"
+  en: "Column number too large"
+csv_format.error.separators:
+  fr: "Les séparateurs décimal et de milliers sont identiques"
+  en: "The decimal and thousands separators are the same"
+csv_format.error.override:
+  fr: "La date dans le libellé demande une expression et un motif"
+  en: "The date in the label needs an expression and a pattern"
+csv_format.error.override_pattern:
+  fr: "Motif de la date du libellé non pris en charge"
+  en: "Unsupported pattern for the date in the label"
+csv_format.error.regex:
+  fr: "Expression régulière invalide"
+  en: "Invalid regular expression"
+csv_format.error.replacement:
+  fr: "Remplacement invalide"
+  en: "Invalid replacement"
+csv_format.step.file:
+  fr: "Fichier"
+  en: "File"
+csv_format.step.columns:
+  fr: "Colonnes"
+  en: "Columns"
+csv_format.step.rules:
+  fr: "Règles"
+  en: "Rules"
+csv_format.step.filters:
+  fr: "Filtres"
+  en: "Filters"
+csv_format.step.save:
+  fr: "Enregistrer"
+  en: "Save"
+csv_format.previous:
+  fr: "Précédent"
+  en: "Previous"
+csv_format.next:
+  fr: "Suivant"
+  en: "Next"
+csv_format.skip:
+  fr: "Passer"
+  en: "Skip"
+csv_format.wizard_file_help:
+  fr: "Choisissez (ou déposez) un relevé de cette banque : séparateur, en-tête, colonnes, dates et montants sont devinés, puis vous corrigez si besoin."
+  en: "Choose (or drop) a statement from this bank: delimiter, header, columns, dates and amounts are guessed, then you correct them if needed."
+csv_import.skip.hints:
+  fr: "nombre de colonnes inattendu"
+  en: "unexpected number of columns"
+csv_import.skip.filtered:
+  fr: "écartée par un filtre"
+  en: "removed by a filter"
+csv_import.skip.invalid_date:
+  fr: "date illisible"
+  en: "unreadable date"
+csv_import.skip.empty_description:
+  fr: "libellé vide"
+  en: "empty label"
+csv_import.skip.invalid_amount:
+  fr: "montant illisible"
+  en: "unreadable amount"
+csv_import.skip.ambiguous_credit_debit:
+  fr: "débit et crédit remplis"
+  en: "both debit and credit filled"
+csv_role.booking_date:
+  fr: "Date d'opération"
+  en: "Booking date"
+csv_role.value_date:
+  fr: "Date de valeur"
+  en: "Value date"
+csv_role.description:
+  fr: "Libellé"
+  en: "Label"
+csv_role.amount:
+  fr: "Montant"
+  en: "Amount"
+csv_role.debit:
+  fr: "Débit"
+  en: "Debit"
+csv_role.credit:
+  fr: "Crédit"
+  en: "Credit"
+csv_role.balance:
+  fr: "Solde"
+  en: "Balance"
+csv_role.currency:
+  fr: "Devise"
+  en: "Currency"
+csv_role.operation_type:
+  fr: "Type d'opération"
+  en: "Operation type"
+csv_role.ignore:
+  fr: "Ignorée"
+  en: "Ignored"
+csv_role.error.date:
+  fr: "Choisissez la colonne de la date d'opération."
+  en: "Choose the booking date column."
+csv_role.error.description:
+  fr: "Choisissez la colonne du libellé."
+  en: "Choose the label column."
+csv_role.error.amount:
+  fr: "Choisissez la colonne du montant, ou les colonnes débit / crédit."
+  en: "Choose the amount column, or the debit / credit columns."
+csv_role.error.amount_and_debit_credit:
+  fr: "Choisissez soit un montant, soit débit / crédit, pas les deux."
+  en: "Choose either an amount, or debit / credit, not both."
+csv_role.error.duplicate:
+  fr: "Deux colonnes ont le même rôle."
+  en: "Two columns have the same role."
+theme.premium:
+  fr: "Premium"
+  en: "Premium"
+theme.ocean:
+  fr: "Océan"
+  en: "Ocean"
+theme.sand:
+  fr: "Sable"
+  en: "Sand"
+settings.themes_help:
+  fr: "Les gains restent en vert et les pertes en rouge dans tous les thèmes. Clair, Sombre et Système se choisissent aussi en bas de la barre latérale."
+  en: "Gains stay green and losses red in every theme. Light, Dark and System can also be chosen at the bottom of the sidebar."
+
+# --- Import de relevés (RUST/21) ------------------------------------------
+nav.import_preview:
+  fr: "Aperçu de l'import"
+  en: "Import preview"
+settings.import:
+  fr: "Import de relevés"
+  en: "Statement import"
+settings.import_move_after:
+  fr: "Après import, déplacer le fichier dans le sous-dossier « importés »"
+  en: "After import, move the file into the \"importés\" sub-folder"
+import.folder_label:
+  fr: "Dossier :"
+  en: "Folder:"
+import.change_folder:
+  fr: "Changer de dossier…"
+  en: "Change folder…"
+import.choose_folder:
+  fr: "Choisir le dossier des relevés"
+  en: "Choose the statements folder"
+import.no_folder:
+  fr: "Aucun dossier choisi"
+  en: "No folder chosen"
+import.no_folder_text:
+  fr: "Choisissez le dossier où vous enregistrez vos relevés CSV : Paraige y repère les fichiers à importer. Vous pouvez aussi importer un fichier isolé, ou le glisser sur la page."
+  en: "Choose the folder where you save your CSV statements: Paraige finds the files to import there. You can also import a single file, or drop it on the page."
+import.one_file:
+  fr: "Importer un fichier…"
+  en: "Import a file…"
+import.drop_help:
+  fr: "Astuce : glissez un relevé CSV sur cette page pour l'importer."
+  en: "Tip: drop a CSV statement on this page to import it."
+import.to_import:
+  fr: "À importer (%{count})"
+  en: "To import (%{count})"
+import.scanning:
+  fr: "Lecture du dossier…"
+  en: "Reading the folder…"
+import.nothing:
+  fr: "Aucun nouveau relevé dans le dossier."
+  en: "No new statement in the folder."
+import.file:
+  fr: "Fichier"
+  en: "File"
+import.folder:
+  fr: "Dossier"
+  en: "Folder"
+import.modified:
+  fr: "Modifié le"
+  en: "Modified"
+import.format:
+  fr: "Format"
+  en: "Format"
+import.bank:
+  fr: "Banque"
+  en: "Bank"
+import.unknown_format:
+  fr: "Format inconnu"
+  en: "Unknown format"
+import.done:
+  fr: "Déjà importés (%{count})"
+  en: "Already imported (%{count})"
+import.imported_on:
+  fr: "Importé le"
+  en: "Imported on"
+import.tx_count:
+  fr: "Mouvements"
+  en: "Transactions"
+import.legacy:
+  fr: "Ancienne application"
+  en: "Former app"
+import.undo:
+  fr: "Annuler l'import"
+  en: "Undo the import"
+import.undo_title:
+  fr: "Annuler l'import ?"
+  en: "Undo the import?"
+import.undo_message:
+  fr: "Supprimer les %{tx} mouvement(s) et %{balances} solde(s) importés depuis %{file} le %{date} ?"
+  en: "Delete the %{tx} transaction(s) and %{balances} balance(s) imported from %{file} on %{date}?"
+import.undo_failed:
+  fr: "Annulation de l'import impossible"
+  en: "Could not undo the import"
+import.undone:
+  fr: "Import annulé : %{count} mouvement(s) supprimé(s)"
+  en: "Import undone: %{count} transaction(s) deleted"
+import.unreadable:
+  fr: "Fichier illisible"
+  en: "Unreadable file"
+import.already:
+  fr: "Ce fichier a déjà été importé le %{date} (%{count} mouvements). Les mouvements déjà présents sont écartés."
+  en: "This file was already imported on %{date} (%{count} transactions). Transactions already present are left out."
+import.no_format:
+  fr: "Aucun format de banque ne lit ce fichier. Choisissez la banque et le format, ou créez un format."
+  en: "No bank format reads this file. Choose the bank and the format, or create a format."
+import.create_format:
+  fr: "Créer un format pour ce fichier (assistant)"
+  en: "Create a format for this file (wizard)"
+import.choose_bank_first:
+  fr: "Choisissez d'abord la banque du relevé."
+  en: "Choose the statement's bank first."
+import.planning:
+  fr: "Analyse du relevé…"
+  en: "Analyzing the statement…"
+import.counts:
+  fr: "%{read} ligne(s) lue(s) · %{new} nouvelle(s) · %{duplicates} déjà présente(s) · %{skipped} ignorée(s)"
+  en: "%{read} row(s) read · %{new} new · %{duplicates} already present · %{skipped} skipped"
+import.credits:
+  fr: "Entrées"
+  en: "In"
+import.debits:
+  fr: "Sorties"
+  en: "Out"
+import.delta:
+  fr: "Delta"
+  en: "Delta"
+import.balance:
+  fr: "Solde : %{amount} au %{date} (%{mode}, %{count} point(s))"
+  en: "Balance: %{amount} on %{date} (%{mode}, %{count} point(s))"
+import.no_balance:
+  fr: "Pas de solde dans ce relevé"
+  en: "No balance in this statement"
+import.quick_rule:
+  fr: "Création rapide de règle"
+  en: "Quick rule"
+import.quick_rule_help:
+  fr: "Cliquez sur un libellé pour remplir le motif. La règle est enregistrée tout de suite, et les propositions des lignes que vous n'avez pas modifiées sont recalculées."
+  en: "Click a label to fill the pattern. The rule is saved at once, and the proposals of the rows you did not change are computed again."
+import.create_rule:
+  fr: "Créer la règle"
+  en: "Create the rule"
+import.rule_created:
+  fr: "Règle créée"
+  en: "Rule created"
+import.advanced_categorization:
+  fr: "Catégorisation avancée ›"
+  en: "Advanced categorization ›"
+import.to_categorize:
+  fr: "À catégoriser (%{count})"
+  en: "To categorize (%{count})"
+import.auto_categorized:
+  fr: "Catégorisés automatiquement (%{count})"
+  en: "Categorized automatically (%{count})"
+import.duplicates:
+  fr: "Déjà présents (%{count})"
+  en: "Already present (%{count})"
+import.skipped:
+  fr: "Lignes ignorées (%{count})"
+  en: "Skipped rows (%{count})"
+import.choose_account:
+  fr: "Choisissez le compte"
+  en: "Choose the account"
+import.import_n:
+  fr: "Importer %{count} mouvement(s)"
+  en: "Import %{count} transaction(s)"
+import.failed:
+  fr: "Import impossible"
+  en: "Import failed"
+import.imported:
+  fr: "%{count} mouvement(s) ajouté(s) au compte %{account}"
+  en: "%{count} transaction(s) added to account %{account}"
+import.choose:
+  fr: "Choisir…"
+  en: "Choose…"
+import.undo_confirm:
+  fr: "Supprimer l'import"
+  en: "Delete the import"
+
+# --- Frais fixes (RUST/22) -------------------------------------------------
+recurring.categories:
+  fr: "Catégories :"
+  en: "Categories:"
+recurring.fixed_charges:
+  fr: "Frais fixes"
+  en: "Fixed charges"
+recurring.all:
+  fr: "Toutes"
+  en: "All"
+recurring.none:
+  fr: "Aucune"
+  en: "None"
+recurring.add_category:
+  fr: "Ajouter une catégorie…"
+  en: "Add a category…"
+recurring.ytd:
+  fr: "cumul : %{amount}"
+  en: "year: %{amount}"
+recurring.recap:
+  fr: "Récapitulatif"
+  en: "Summary"
+recurring.month:
+  fr: "Mois"
+  en: "Month"
+recurring.previous_month:
+  fr: "Mois précédent"
+  en: "Previous month"
+recurring.year:
+  fr: "Cumul annuel"
+  en: "Year to date"
+recurring.empty:
+  fr: "Aucun mouvement de ces catégories ce mois-ci."
+  en: "No transaction of these categories this month."
+
+# --- Vacances (RUST/23) ----------------------------------------------------
+nav.holiday_detail:
+  fr: "Séjour"
+  en: "Stay"
+holidays.new:
+  fr: "Nouveau séjour"
+  en: "New stay"
+holidays.edit:
+  fr: "Modifier le séjour"
+  en: "Edit the stay"
+holidays.saved:
+  fr: "Séjour enregistré"
+  en: "Stay saved"
+holidays.empty:
+  fr: "Aucun séjour"
+  en: "No stay"
+holidays.empty_text:
+  fr: "Créez un séjour : ses dépenses sont reprises automatiquement sur ses dates (hors frais fixes, revenus et virements)."
+  en: "Create a stay: its expenses are taken automatically over its dates (except fixed charges, incomes and transfers)."
+holidays.no_match:
+  fr: "Aucun séjour ne correspond."
+  en: "No stay matches."
+holidays.search_placeholder:
+  fr: "Rechercher un séjour…"
+  en: "Search a stay…"
+holidays.sort_date_desc:
+  fr: "Plus récents"
+  en: "Newest"
+holidays.sort_date_asc:
+  fr: "Plus anciens"
+  en: "Oldest"
+holidays.sort_title_asc:
+  fr: "Titre A → Z"
+  en: "Title A → Z"
+holidays.sort_title_desc:
+  fr: "Titre Z → A"
+  en: "Title Z → A"
+holidays.title:
+  fr: "Titre"
+  en: "Title"
+holidays.dates:
+  fr: "Dates"
+  en: "Dates"
+holidays.duration:
+  fr: "Durée"
+  en: "Length"
+holidays.days:
+  fr: "%{count} j"
+  en: "%{count} d"
+holidays.spent:
+  fr: "Dépensé"
+  en: "Spent"
+holidays.budget:
+  fr: "Budget"
+  en: "Budget"
+holidays.progress:
+  fr: "Avancement"
+  en: "Progress"
+holidays.owner:
+  fr: "Détenteur"
+  en: "Owner"
+holidays.all_owners:
+  fr: "Tous (famille)"
+  en: "All (family)"
+holidays.from:
+  fr: "Du"
+  en: "From"
+holidays.to:
+  fr: "Au"
+  en: "To"
+holidays.description:
+  fr: "Description"
+  en: "Description"
+holidays.error.dates:
+  fr: "La fin doit être après le début."
+  en: "The end must be after the start."
+holidays.auto_help:
+  fr: "Les mouvements de tous les comptes datés du séjour sont repris automatiquement, sauf les frais fixes, revenus et virements."
+  en: "Transactions of every account dated within the stay are taken automatically, except fixed charges, incomes and transfers."
+holidays.effective:
+  fr: "Mouvements retenus (%{count})"
+  en: "Transactions counted (%{count})"
+holidays.no_tx:
+  fr: "Aucun mouvement sur ce séjour."
+  en: "No transaction for this stay."
+holidays.manual:
+  fr: "Ajouté"
+  en: "Added"
+holidays.exclude:
+  fr: "Exclure"
+  en: "Exclude"
+holidays.remove:
+  fr: "Retirer"
+  en: "Remove"
+holidays.excluded:
+  fr: "Exclus (%{count})"
+  en: "Excluded (%{count})"
+holidays.restore:
+  fr: "Restaurer"
+  en: "Restore"
+holidays.by_category:
+  fr: "Par catégorie"
+  en: "By category"
+holidays.share:
+  fr: "Part"
+  en: "Share"
+holidays.search_title:
+  fr: "Ajouter un mouvement"
+  en: "Add a transaction"
+holidays.search_tx_placeholder:
+  fr: "Libellé (2 caractères au moins)…"
+  en: "Label (at least 2 characters)…"
+holidays.add:
+  fr: "Ajouter"
+  en: "Add"
+holidays.delete_title:
+  fr: "Supprimer le séjour ?"
+  en: "Delete the stay?"
+holidays.delete_message:
+  fr: "Le séjour « %{title} » sera supprimé. Les mouvements restent."
+  en: "The stay \"%{title}\" will be deleted. The transactions stay."
+
+# --- Alertes (RUST/24) -----------------------------------------------------
+alerts.missing_price:
+  fr: "%{asset} : aucun cours en euros en %{year}"
+  en: "%{asset}: no price in euros in %{year}"
+alerts.stale_price:
+  fr: "%{asset} : dernier cours le %{date} (il y a %{days} jours)"
+  en: "%{asset}: last price on %{date} (%{days} days ago)"
+alerts.fetch_error:
+  fr: "Échec de récupération du cours de %{asset} : %{message}"
+  en: "Price update failed for %{asset}: %{message}"
+alerts.stale_balance:
+  fr: "%{account} : dernier solde le %{date}"
+  en: "%{account}: last balance on %{date}"
+alerts.no_balance:
+  fr: "%{account} : aucun solde"
+  en: "%{account}: no balance"
+alerts.uncategorized:
+  fr: "%{count} mouvement(s) non catégorisé(s) sur les 90 derniers jours"
+  en: "%{count} uncategorized transaction(s) over the last 90 days"
+alerts.budget_exceeded:
+  fr: "Budget %{category} dépassé en %{month} : %{actual} / %{budget}"
+  en: "%{category} budget exceeded in %{month}: %{actual} / %{budget}"
+alerts.files_to_import:
+  fr: "%{count} relevé(s) à importer dans le dossier"
+  en: "%{count} statement(s) to import in the folder"
+alerts.errors:
+  fr: "Erreurs (%{count})"
+  en: "Errors (%{count})"
+alerts.warnings:
+  fr: "Avertissements (%{count})"
+  en: "Warnings (%{count})"
+alerts.infos:
+  fr: "Informations (%{count})"
+  en: "Information (%{count})"
+alerts.dismissed:
+  fr: "Ignorées (%{count})"
+  en: "Ignored (%{count})"
+alerts.open:
+  fr: "Ouvrir"
+  en: "Open"
+alerts.dismiss:
+  fr: "Ignorer"
+  en: "Ignore"
+alerts.restore:
+  fr: "Réactiver"
+  en: "Restore"
+alerts.settings:
+  fr: "Paramètres des alertes"
+  en: "Alert settings"
+alerts.none:
+  fr: "Tout est en ordre"
+  en: "All is well"
+alerts.none_text:
+  fr: "Aucune alerte pour le moment."
+  en: "No alert for now."
+alerts.banner:
+  fr: "%{count} alerte(s) à traiter"
+  en: "%{count} alert(s) to handle"
+alerts.days:
+  fr: "%{count} j"
+  en: "%{count} d"
+alerts.kind.missing_price:
+  fr: "Actif détenu sans cours cette année"
+  en: "Held asset without a price this year"
+alerts.kind.stale_price:
+  fr: "Cours automatique trop ancien"
+  en: "Automatic price too old"
+alerts.kind.fetch_error:
+  fr: "Échec de récupération d'un cours"
+  en: "Price update failure"
+alerts.kind.stale_balance:
+  fr: "Solde de compte pas mis à jour"
+  en: "Account balance not updated"
+alerts.kind.uncategorized:
+  fr: "Mouvements à catégoriser"
+  en: "Transactions to categorize"
+alerts.kind.budget_exceeded:
+  fr: "Budget dépassé ce mois-ci"
+  en: "Budget exceeded this month"
+alerts.kind.files_to_import:
+  fr: "Relevés à importer"
+  en: "Statements to import"
+settings.alerts:
+  fr: "Alertes"
+  en: "Alerts"
+settings.alerts_price_days:
+  fr: "Cours automatique ancien après"
+  en: "Automatic price old after"
+settings.alerts_balance_days:
+  fr: "Solde ancien après"
+  en: "Balance old after"
+admin.flag_savings:
+  fr: "Épargne"
+  en: "Savings"
+admin.flag_savings_help:
+  fr: "Épargne : épargne et investissements (virement vers un PEA, une assurance-vie…). Dans le Récap, ces mouvements ne sont pas des dépenses : ils comptent dans l'épargne."
+  en: "Savings: savings and investments (transfer to a brokerage account, a life insurance…). In the recap, these transactions are not spending: they count as savings."
+recap.savings:
+  fr: "Épargne"
+  en: "Savings"
+recap.savings_rate:
+  fr: "Épargne · %{rate}"
+  en: "Savings · %{rate}"
+recap.loan_principal:
+  fr: "dont capital d'emprunt remboursé"
+  en: "of which loan principal repaid"
+recap.assets_bought:
+  fr: "Achats nets d'actifs (opérations, à titre indicatif)"
+  en: "Net asset purchases (trades, for information)"
+settings.tab.general:
+  fr: "Général"
+  en: "General"
+settings.tab.appearance:
+  fr: "Apparence"
+  en: "Appearance"
+settings.tab.prices:
+  fr: "Cours des actifs"
+  en: "Asset prices"
+settings.tab.import:
+  fr: "Import"
+  en: "Import"
+settings.tab.alerts:
+  fr: "Alertes"
+  en: "Alerts"
+settings.tab.data:
+  fr: "Données"
+  en: "Data"
+
+# --- Sauvegardes (RUST/25) -------------------------------------------------
+backup.title:
+  fr: "Sauvegardes"
+  en: "Backups"
+backup.auto:
+  fr: "Sauvegarde automatique chaque jour"
+  en: "Automatic backup every day"
+backup.keep:
+  fr: "Sauvegardes automatiques gardées"
+  en: "Automatic backups kept"
+backup.last:
+  fr: "Dernière sauvegarde automatique : %{date}"
+  en: "Last automatic backup: %{date}"
+backup.never:
+  fr: "Aucune sauvegarde automatique pour le moment"
+  en: "No automatic backup yet"
+backup.now:
+  fr: "Sauvegarder maintenant…"
+  en: "Back up now…"
+backup.restore:
+  fr: "Restaurer une sauvegarde…"
+  en: "Restore a backup…"
+backup.open_folder:
+  fr: "Dossier des sauvegardes"
+  en: "Backups folder"
+backup.help:
+  fr: "Une copie complète de la base est faite chaque jour dans le dossier « backups » à côté d'elle. Seules les sauvegardes automatiques les plus anciennes sont supprimées ; les autres (avant une mise à jour, avant une restauration, faites à la main) sont gardées. Pensez aussi à copier ce dossier ailleurs (Time Machine, disque externe…)."
+  en: "A full copy of the database is made every day in the \"backups\" folder next to it. Only the oldest automatic backups are deleted; the others (before an update, before a restore, made by hand) are kept. Also copy this folder elsewhere (Time Machine, external drive…)."
+backup.saved:
+  fr: "Sauvegarde enregistrée : %{path}"
+  en: "Backup saved: %{path}"
+backup.failed:
+  fr: "Sauvegarde impossible"
+  en: "Backup failed"
+backup.choose:
+  fr: "Choisir une sauvegarde"
+  en: "Choose a backup"
+backup.invalid:
+  fr: "Ce fichier ne peut pas être restauré"
+  en: "This file cannot be restored"
+backup.restore_title:
+  fr: "Restaurer cette sauvegarde ?"
+  en: "Restore this backup?"
+backup.restore_message:
+  fr: "La base actuelle sera remplacée par %{file}. Une copie de sécurité de la base actuelle est faite dans « backups ». Paraige va redémarrer."
+  en: "The current database will be replaced by %{file}. A safety copy of the current database is made in \"backups\". Paraige will restart."
+backup.restore_confirm:
+  fr: "Restaurer et redémarrer"
+  en: "Restore and restart"
+import.use_proposal:
+  fr: "Utiliser « %{category} »"
+  en: "Use \"%{category}\""
+loans.payments.link_found:
+  fr: "%{count} paiement(s) correspondent à un débit du compte lié, sans lui être rattachés."
+  en: "%{count} payment(s) match a debit of the linked account without being linked to it."
+loans.payments.link:
+  fr: "Rattacher aux débits"
+  en: "Link to the debits"
+loans.payments.link_title:
+  fr: "Rattacher les paiements ?"
+  en: "Link the payments?"
+loans.payments.link_message:
+  fr: "%{count} paiement(s) seront rattachés au débit du compte lié de même montant (à 2 % près), à %{days} jours au plus, le plus proche d'abord. Dans le Récap, le capital de ces mensualités compte alors comme de l'épargne."
+  en: "%{count} payment(s) will be linked to the debit of the linked account with the same amount (within 2 %), at most %{days} days apart, the closest first. In the recap, the principal of these installments then counts as savings."
+loans.payments.linked:
+  fr: "%{count} paiement(s) rattaché(s)"
+  en: "%{count} payment(s) linked"
+
+# --- Premier lancement (RUST/25) -------------------------------------------
+welcome.local:
+  fr: "Vos données restent sur cet ordinateur, dans un seul fichier : %{path}"
+  en: "Your data stays on this computer, in a single file: %{path}"
+welcome.step_owner:
+  fr: "Qui suivez-vous ?"
+  en: "Who do you follow?"
+welcome.owner_help:
+  fr: "Votre prénom, par exemple. Vous pourrez ajouter d'autres détenteurs (conjoint, enfants) dans Administration › Détenteurs."
+  en: "Your first name, for example. You can add other owners (partner, children) in Administration › Owners."
+welcome.owner_placeholder:
+  fr: "Prénom"
+  en: "First name"
+welcome.owner_done:
+  fr: "Détenteur : %{name}"
+  en: "Owner: %{name}"
+welcome.step_account:
+  fr: "Votre banque et votre premier compte"
+  en: "Your bank and first account"
+welcome.account_help:
+  fr: "La banque, le nom du compte et son type. Les autres comptes, livrets et actifs s'ajoutent ensuite dans Administration."
+  en: "The bank, the account name and its type. Other accounts, savings and assets are added later in Administration."
+welcome.bank_placeholder:
+  fr: "Banque"
+  en: "Bank"
+welcome.account_default:
+  fr: "Compte courant"
+  en: "Current account"
+welcome.step_import:
+  fr: "Vos premiers mouvements"
+  en: "Your first transactions"
+welcome.import_help:
+  fr: "Téléchargez un relevé CSV sur le site de votre banque, puis importez-le : Paraige vous aide à décrire son format la première fois."
+  en: "Download a CSV statement from your bank's website, then import it: Paraige helps you describe its format the first time."
+welcome.import:
+  fr: "Importer un relevé CSV"
+  en: "Import a CSV statement"
+welcome.create:
+  fr: "Créer"
+  en: "Create"
+welcome.or:
+  fr: "Ou, si vous avez déjà utilisé Paraige :"
+  en: "Or, if you have used Paraige before:"
+
+# --- À propos (RUST/25) ----------------------------------------------------
+settings.tab.about:
+  fr: "À propos"
+  en: "About"
+settings.open:
+  fr: "Ouvrir"
+  en: "Open"
+about.version:
+  fr: "Version"
+  en: "Version"
+about.debug:
+  fr: "build de développement"
+  en: "development build"
+about.release:
+  fr: "build de production"
+  en: "release build"
+about.text:
+  fr: "Suivi de patrimoine personnel. Vos données restent sur cet ordinateur : rien n'est envoyé, sauf les demandes de cours des actifs aux sites configurés."
+  en: "Personal wealth tracking. Your data stays on this computer: nothing is sent, except asset price requests to the configured sites."
+about.data_folder:
+  fr: "Dossier des données"
+  en: "Data folder"
+about.logs_folder:
+  fr: "Journaux"
+  en: "Logs"
+import.probable_title:
+  fr: "Doublons probables (%{count})"
+  en: "Probable duplicates (%{count})"
+import.probable_help:
+  fr: "Le compte a déjà un mouvement à la même date et du même montant, avec un autre libellé (autre format de relevé, par exemple). Ces lignes ne sont pas importées, sauf si vous les cochez."
+  en: "The account already has a transaction on the same date and for the same amount, with another label (another statement format, for example). These rows are not imported unless you tick them."
+import.probable_existing:
+  fr: "Déjà présent : %{label}"
+  en: "Already present: %{label}"
+import.probable_count:
+  fr: " · %{count} doublon(s) probable(s)"
+  en: " · %{count} probable duplicate(s)"
+
+# --- Relevés OFX et QIF (RUST/28) -------------------------------------------
+import.statement:
+  fr: "Relevé"
+  en: "Statement"
+import.statement_account:
+  fr: "Compte %{number}"
+  en: "Account %{number}"
+import.statement_rows:
+  fr: "%{count} mouvement(s)"
+  en: "%{count} transaction(s)"
+import.statement_period:
+  fr: "Du %{from} au %{to}"
+  en: "From %{from} to %{to}"
+import.account_recognized:
+  fr: "compte reconnu d'après son numéro"
+  en: "account recognized by its number"
+import.dates_ambiguous:
+  fr: "Les dates de ce fichier peuvent se lire dans les deux sens :"
+  en: "The dates of this file can be read both ways:"
+import.day_month:
+  fr: "Jour/mois"
+  en: "Day/month"
+import.month_day:
+  fr: "Mois/jour"
+  en: "Month/day"
+import.investments_ignored:
+  fr: "%{count} relevé(s) de titres ignoré(s) : ils ne sont pas pris en charge."
+  en: "%{count} investment statement(s) ignored: they are not supported."
+import.splits:
+  fr: "%{count} mouvement(s) ventilé(s) sur plusieurs catégories : importé(s) avec leur total."
+  en: "%{count} transaction(s) split over several categories: imported with their total."
+import.no_balance_in_file:
+  fr: "Ce fichier ne contient pas de solde"
+  en: "This file contains no balance"
+import.statement_balance:
+  fr: "Solde du relevé : %{amount} au %{date}"
+  en: "Statement balance: %{amount} on %{date}"
+categorization.reason_file:
+  fr: "catégorie du fichier"
+  en: "category in the file"
+balance_source.ofx:
+  fr: Import OFX
+  en: OFX import
+balance_source.qif:
+  fr: Import QIF
+  en: QIF import
+
+# --- Projection (RUST/26a) -------------------------------------------------
+nav.projection:
+  fr: "Projection"
+  en: "Projection"
+projection.prudent:
+  fr: "Prudente"
+  en: "Prudent"
+projection.central:
+  fr: "Centrale"
+  en: "Central"
+projection.favorable:
+  fr: "Favorable"
+  en: "Favorable"
+projection.in_year:
+  fr: "Dans %{count} ans, en %{year}"
+  en: "In %{count} years, in %{year}"
+projection.multiple:
+  fr: "× %{value} par rapport à aujourd'hui"
+  en: "× %{value} compared with today"
+projection.range:
+  fr: "Hypothèse centrale ; entre %{low} et %{high} selon les marchés. Aujourd'hui : %{today}."
+  en: "Central hypothesis; between %{low} and %{high} depending on the markets. Today: %{today}."
+projection.legend_central:
+  fr: "Hypothèse centrale"
+  en: "Central hypothesis"
+projection.legend_range:
+  fr: "De prudente à favorable"
+  en: "From prudent to favorable"
+projection.legend_target:
+  fr: "Objectif"
+  en: "Goal"
+projection.now:
+  fr: "Aujourd'hui"
+  en: "Today"
+projection.composition_title:
+  fr: "Votre patrimoine en %{year}"
+  en: "Your wealth in %{year}"
+projection.target_help:
+  fr: "Un montant de patrimoine net : Paraige indique quand vous l'atteindriez, et le trace sur le graphique."
+  en: "A net worth amount: Paraige tells when you would reach it, and draws it on the chart."
+projection.reached_range:
+  fr: "(entre %{early} et %{late} selon les marchés)"
+  en: "(between %{early} and %{late} depending on the markets)"
+projection.reached_maybe:
+  fr: "(peut-être jamais avec l'hypothèse prudente)"
+  en: "(maybe never with the prudent hypothesis)"
+projection.savings_placeholder:
+  fr: "Modifier"
+  en: "Change"
+projection.savings_typed:
+  fr: "Montant choisi. Mesurée : %{amount} par mois. Videz le champ pour revenir à la mesure."
+  en: "Amount chosen. Measured: %{amount} a month. Empty the field to go back to it."
+projection.per_month:
+  fr: "%{amount} par mois"
+  en: "%{amount} a month"
+projection.share_note:
+  fr: "Le reste s'ajoute à la trésorerie (comptes et livrets)."
+  en: "The rest goes to cash (accounts and savings accounts)."
+projection.years:
+  fr: "%{count} ans"
+  en: "%{count} years"
+projection.warning:
+  fr: "Une projection n'est pas une prévision : les marchés ne rapportent jamais la même chose chaque année. Les trois hypothèses donnent un ordre de grandeur."
+  en: "A projection is not a forecast: markets never return the same every year. The three hypotheses give an order of magnitude."
+projection.investments:
+  fr: "Placements"
+  en: "Investments"
+projection.cash:
+  fr: "Trésorerie"
+  en: "Cash"
+projection.goods:
+  fr: "Biens"
+  en: "Goods"
+projection.debts:
+  fr: "Dettes"
+  en: "Debts"
+projection.target_title:
+  fr: "Objectif"
+  en: "Goal"
+projection.target_label:
+  fr: "Atteindre un patrimoine net de"
+  en: "Reach a net worth of"
+projection.target_placeholder:
+  fr: "ex. 500 000"
+  en: "e.g. 500,000"
+projection.reached:
+  fr: "Atteint vers %{month}"
+  en: "Reached around %{month}"
+projection.reached_already:
+  fr: "Déjà atteint"
+  en: "Already reached"
+projection.not_reached:
+  fr: "Pas atteint dans les %{years} prochaines années"
+  en: "Not reached within the next %{years} years"
+projection.hypotheses:
+  fr: "Vos hypothèses"
+  en: "Your assumptions"
+projection.savings:
+  fr: "Vous mettez de côté"
+  en: "You put aside"
+projection.savings_measured:
+  fr: "Mesurée du %{from} au %{to} : revenus moins dépenses, mensualités d'emprunt payées."
+  en: "Measured from %{from} to %{to}: income minus spending, loan installments paid."
+projection.invested_share:
+  fr: "Dont placé (ETF, actions…)"
+  en: "Of which invested (ETFs, stocks…)"
+projection.share_current:
+  fr: "Actuelle (%{pct} %)"
+  en: "Current (%{pct} %)"
+projection.inflation:
+  fr: "Inflation"
+  en: "Inflation"
+projection.loan_end:
+  fr: "%{name} : se termine en %{month}, ses %{amount} par mois deviennent alors de l'épargne."
+  en: "%{name}: ends in %{month}, its %{amount} a month then become savings."
+projection.returns_title:
+  fr: "Rendements utilisés (par an, hors inflation)"
+  en: "Returns used (per year, after inflation)"
+projection.class:
+  fr: "Classe"
+  en: "Class"
+projection.explain:
+  fr: "Chaque mois, placements et biens évoluent au rendement de leur classe, la trésorerie au taux de ses comptes moins l'inflation ; l'épargne s'ajoute (la part placée aux placements, le reste en trésorerie) ; les emprunts suivent leur échéancier."
+  en: "Each month, investments and goods move at their class's return, cash at its accounts' rate minus inflation; savings are added (the invested share to investments, the rest to cash); loans follow their schedule."
+projection.constant_euros:
+  fr: "Montants en euros d'aujourd'hui (pouvoir d'achat actuel)."
+  en: "Amounts in today's euros (current purchasing power)."
+projection.share_current_short:
+  fr: "Actuelle"
+  en: "Current"
+projection.one_year:
+  fr: "1 an"
+  en: "1 year"
+projection.in_one_year:
+  fr: "Dans 1 an, en %{year}"
+  en: "In 1 year, in %{year}"
+
+# --- Assistant (RUST/29) -----------------------------------------------------
+settings.tab.assistant:
+  fr: "Assistant"
+  en: "Assistant"
+assistant.intro:
+  fr: "Paraige répond aux questions courantes avec ses pages. Pour toutes les autres, un assistant (un modèle local via LM Studio ou Ollama, ou un service en ligne comme Claude) peut interroger Paraige directement, sans requête à écrire : « Combien ai-je dépensé en restaurants cette année par rapport à l'an dernier ? », « Quels prélèvements ont augmenté ? »…"
+  en: "Paraige answers the usual questions with its pages. For all the others, an assistant (a local model through LM Studio or Ollama, or an online service such as Claude) can query Paraige directly, without writing any query: \"How much did I spend on restaurants this year compared with last year?\", \"Which direct debits went up?\"…"
+assistant.consent:
+  fr: "L'assistant peut consulter vos comptes, mouvements, actifs et emprunts ; il ne peut rien modifier. Ce que Paraige lui répond lui est transmis : avec un modèle local, rien ne quitte votre ordinateur ; avec un service en ligne, ces informations sont envoyées à ce service, selon ses conditions."
+  en: "The assistant can read your accounts, transactions, assets and loans; it cannot change anything. What Paraige answers is passed to it: with a local model, nothing leaves your computer; with an online service, this information is sent to that service, under its terms."
+assistant.aggregates_explain:
+  fr: "« Totaux seulement » limite les réponses aux montants et totaux : ni libellés ni mouvements individuels."
+  en: "\"Totals only\" limits the answers to amounts and totals: no labels nor individual transactions."
+assistant.enable:
+  fr: "Permettre à un assistant de consulter Paraige"
+  en: "Let an assistant query Paraige"
+assistant.aggregates_only:
+  fr: "Totaux seulement"
+  en: "Totals only"
+assistant.config_title:
+  fr: "Brancher un assistant"
+  en: "Connect an assistant"
+assistant.config_help:
+  fr: "Ajoutez ce serveur à la configuration MCP de votre assistant : dans Claude Desktop, Réglages › Développeur › Modifier la configuration ; dans LM Studio, le fichier mcp.json. Puis redémarrez l'assistant."
+  en: "Add this server to your assistant's MCP configuration: in Claude Desktop, Settings › Developer › Edit Config; in LM Studio, the mcp.json file. Then restart the assistant."
+assistant.copy:
+  fr: "Copier la configuration"
+  en: "Copy the configuration"
+assistant.copied:
+  fr: "Configuration copiée"
+  en: "Configuration copied"
+assistant.program_missing:
+  fr: "Le programme paraige-mcp est introuvable à côté de Paraige (en développement : cargo build -p paraige-mcp)."
+  en: "The paraige-mcp program is missing next to Paraige (in development: cargo build -p paraige-mcp)."
+assistant.last_access:
+  fr: "Dernier accès d'un assistant : %{date} (%{tool})"
+  en: "Last access by an assistant: %{date} (%{tool})"
+assistant.never:
+  fr: "Aucun assistant n'a encore consulté Paraige."
+  en: "No assistant has queried Paraige yet."
+accounts.blocked_short:
+  fr: "Bloqué · %{until}"
+  en: "Blocked · %{until}"
+asset.fees_input:
+  fr: "Frais (€)"
+  en: "Fees (€)"
+asset.fees_help:
+  fr: "Frais : montant total de l'opération en euros (courtage compris), pas un pourcentage."
+  en: "Fees: total amount of the operation in euros (brokerage included), not a percentage."
+about.disclaimer:
+  fr: "Paraige est gratuite et fournie telle quelle, sans aucune garantie. Ses chiffres dépendent des données saisies et importées ; les projections sont des estimations. Rien dans Paraige ne constitue un conseil en investissement, fiscal ou financier."
+  en: "Paraige is free and provided as is, without any warranty. Its figures depend on the data entered and imported; projections are estimates. Nothing in Paraige is investment, tax or financial advice."
+
+# Encryption (RUST/30)
+common.continue:
+  fr: "Continuer"
+  en: "Continue"
+common.close:
+  fr: "Fermer"
+  en: "Close"
+unlock.title:
+  fr: "Paraige est verrouillé"
+  en: "Paraige is locked"
+unlock.intro:
+  fr: "Vos données sont chiffrées. Saisissez votre mot de passe pour les ouvrir."
+  en: "Your data is encrypted. Enter your password to open it."
+unlock.password:
+  fr: "Mot de passe"
+  en: "Password"
+unlock.button:
+  fr: "Déverrouiller"
+  en: "Unlock"
+unlock.checking:
+  fr: "Vérification…"
+  en: "Checking…"
+unlock.lost_password:
+  fr: "J'ai perdu mon mot de passe"
+  en: "I lost my password"
+unlock.use_password:
+  fr: "Utiliser mon mot de passe"
+  en: "Use my password"
+unlock.recovery_intro:
+  fr: "Saisissez la clé de secours notée quand vous avez chiffré la base. Les tirets et les espaces sont facultatifs."
+  en: "Enter the recovery key you noted when you encrypted the database. Dashes and spaces are optional."
+unlock.no_key_intro:
+  fr: "La base est chiffrée, mais sa clé n'est pas dans le trousseau de cet ordinateur. Saisissez votre clé de secours : elle y sera rangée pour les prochains démarrages."
+  en: "The database is encrypted, but its key is not in this computer's keyring. Enter your recovery key: it will be kept there for the next starts."
+unlock.bad_password:
+  fr: "Mot de passe incorrect."
+  en: "Wrong password."
+unlock.bad_recovery:
+  fr: "Cette clé de secours n'ouvre pas cette base."
+  en: "This recovery key does not open this database."
+unlock.damaged:
+  fr: "Le fichier paraige.key est abîmé. Utilisez votre clé de secours."
+  en: "The paraige.key file is damaged. Use your recovery key."
+encryption.title:
+  fr: "Chiffrement"
+  en: "Encryption"
+encryption.status_plain:
+  fr: "Base non chiffrée"
+  en: "Database not encrypted"
+encryption.status_keyring:
+  fr: "Base chiffrée, clé dans le trousseau de cet ordinateur"
+  en: "Database encrypted, key in this computer's keyring"
+encryption.status_password:
+  fr: "Base chiffrée, mot de passe demandé au démarrage"
+  en: "Database encrypted, password asked at start"
+encryption.help_plain:
+  fr: "Chiffrer la base rend illisibles le fichier et ses sauvegardes pour qui n'a pas la clé : copie sur une clé USB, dans un nuage, sur un disque de sauvegarde."
+  en: "Encrypting the database makes the file and its backups unreadable without the key: a copy on a USB drive, in the cloud, on a backup disk."
+encryption.help_keyring:
+  fr: "Paraige s'ouvre sans rien demander sur cet ordinateur. Une copie du fichier ou des sauvegardes est illisible ailleurs. Quelqu'un qui utilise votre session ouverte peut, lui, ouvrir Paraige."
+  en: "Paraige opens without asking anything on this computer. A copy of the file or of the backups cannot be read elsewhere. Someone using your open session can open Paraige, though."
+encryption.help_password:
+  fr: "Paraige demande votre mot de passe à chaque démarrage : vos données restent protégées même sur votre session ouverte. L'assistant (MCP) n'est pas disponible dans ce mode."
+  en: "Paraige asks for your password at each start: your data stays protected even on your open session. The assistant (MCP) is not available in this mode."
+encryption.disk_hint:
+  fr: "Pour une protection complète, activez aussi le chiffrement du disque (FileVault sur Mac, BitLocker sur Windows, LUKS sous Linux)."
+  en: "For full protection, also turn on disk encryption (FileVault on Mac, BitLocker on Windows, LUKS on Linux)."
+encryption.encrypt:
+  fr: "Chiffrer la base…"
+  en: "Encrypt the database…"
+encryption.use_password:
+  fr: "Demander un mot de passe…"
+  en: "Ask for a password…"
+encryption.change_password:
+  fr: "Changer le mot de passe…"
+  en: "Change the password…"
+encryption.use_keyring:
+  fr: "Ne plus demander de mot de passe…"
+  en: "Stop asking for a password…"
+encryption.show_recovery:
+  fr: "Afficher la clé de secours…"
+  en: "Show the recovery key…"
+encryption.decrypt:
+  fr: "Déchiffrer…"
+  en: "Decrypt…"
+encryption.lock:
+  fr: "Verrouiller"
+  en: "Lock"
+encryption.encrypt_intro:
+  fr: "La base et ses sauvegardes seront chiffrées. Paraige redémarrera pour terminer."
+  en: "The database and its backups will be encrypted. Paraige will restart to finish."
+encryption.change_password_intro:
+  fr: "La base n'est pas modifiée : seul le mot de passe qui protège sa clé change."
+  en: "The database does not change: only the password protecting its key does."
+encryption.use_password_intro:
+  fr: "La clé quitte le trousseau de cet ordinateur : votre mot de passe sera demandé à chaque démarrage."
+  en: "The key leaves this computer's keyring: your password will be asked at each start."
+encryption.use_keyring_intro:
+  fr: "La clé sera rangée dans le trousseau de cet ordinateur : Paraige s'ouvrira sans mot de passe."
+  en: "The key will be kept in this computer's keyring: Paraige will open without a password."
+encryption.show_recovery_intro:
+  fr: "Saisissez votre mot de passe pour afficher la clé de secours."
+  en: "Enter your password to show the recovery key."
+encryption.decrypt_intro:
+  fr: "La base et ses sauvegardes seront de nouveau en clair. Paraige redémarrera pour terminer."
+  en: "The database and its backups will be plain again. Paraige will restart to finish."
+encryption.decrypt_warning:
+  fr: "Une copie du fichier ou des sauvegardes sera de nouveau lisible par tous."
+  en: "A copy of the file or of the backups will be readable by anyone again."
+encryption.decrypt_restart:
+  fr: "Déchiffrer et redémarrer"
+  en: "Decrypt and restart"
+encryption.mode:
+  fr: "Protection de la clé"
+  en: "Key protection"
+encryption.mode_keyring:
+  fr: "Trousseau de cet ordinateur"
+  en: "This computer's keyring"
+encryption.mode_password:
+  fr: "Mot de passe au démarrage"
+  en: "Password at start"
+encryption.mode_keyring_help:
+  fr: "Rien à saisir. Protège les copies du fichier et des sauvegardes."
+  en: "Nothing to type. Protects copies of the file and of the backups."
+encryption.mode_password_help:
+  fr: "Protège aussi vos données sur votre session ouverte. L'assistant (MCP) ne sera pas disponible."
+  en: "Also protects your data on your open session. The assistant (MCP) will not be available."
+encryption.keyring_unavailable:
+  fr: "Aucun trousseau n'est disponible sur cet ordinateur (sous Linux : GNOME Keyring ou KWallet). Seul le mot de passe est possible."
+  en: "No keyring is available on this computer (on Linux: GNOME Keyring or KWallet). Only a password is possible."
+encryption.current_password:
+  fr: "Mot de passe actuel"
+  en: "Current password"
+encryption.new_password:
+  fr: "Nouveau mot de passe"
+  en: "New password"
+encryption.confirm_password:
+  fr: "Confirmer le mot de passe"
+  en: "Confirm the password"
+encryption.error.too_short:
+  fr: "Au moins %{n} caractères."
+  en: "At least %{n} characters."
+encryption.error.mismatch:
+  fr: "Les deux mots de passe sont différents."
+  en: "The two passwords differ."
+encryption.encrypt_backups:
+  fr: "Chiffrer aussi les sauvegardes existantes"
+  en: "Also encrypt the existing backups"
+encryption.assistant_off:
+  fr: "L'assistant (MCP) ne pourra plus lire vos données."
+  en: "The assistant (MCP) will no longer be able to read your data."
+encryption.recovery_intro:
+  fr: "Voici votre clé de secours. Elle ouvre la base si vous perdez votre mot de passe ou changez d'ordinateur. Notez-la ou rangez-la dans un gestionnaire de mots de passe."
+  en: "Here is your recovery key. It opens the database if you lose your password or change computers. Write it down or keep it in a password manager."
+encryption.recovery_shown:
+  fr: "Votre clé de secours :"
+  en: "Your recovery key:"
+encryption.recovery_warning:
+  fr: "Sans cette clé et sans votre mot de passe, vos données seront perdues : personne ne pourra les récupérer."
+  en: "Without this key and without your password, your data will be lost: nobody can recover it."
+encryption.noted:
+  fr: "J'ai noté ma clé de secours"
+  en: "I noted my recovery key"
+encryption.restart_note:
+  fr: "Paraige redémarre pour chiffrer. Le fichier actuel est gardé jusqu'à ce que la base chiffrée s'ouvre, puis supprimé."
+  en: "Paraige restarts to encrypt. The current file is kept until the encrypted database opens, then deleted."
+encryption.encrypt_restart:
+  fr: "Chiffrer et redémarrer"
+  en: "Encrypt and restart"
+encryption.show:
+  fr: "Afficher"
+  en: "Show"
+encryption.copy:
+  fr: "Copier"
+  en: "Copy"
+encryption.copied:
+  fr: "Clé de secours copiée"
+  en: "Recovery key copied"
+encryption.saved:
+  fr: "Protection de la clé modifiée"
+  en: "Key protection changed"
+assistant.password_mode:
+  fr: "Votre base est protégée par un mot de passe : l'assistant ne peut pas la lire. Pour l'utiliser, rangez la clé dans le trousseau (Paramètres › Données › Chiffrement)."
+  en: "Your database is protected by a password: the assistant cannot read it. To use it, keep the key in the keyring (Settings › Data › Encryption)."

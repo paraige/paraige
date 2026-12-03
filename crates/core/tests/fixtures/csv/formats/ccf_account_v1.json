@@ -1,0 +1,64 @@
+{
+  "id": "CCF_ACCOUNT_V1",
+  "bank": "CCF",
+  "csv": {
+    "delimiter": ";",
+    "quote": "\"",
+    "hasHeader": true,
+    "trimCells": true,
+    "skipEmptyLines": true,
+    "allowVariableColumns": true
+  },
+  "fixedCurrency": "EUR",
+  "columns": {
+    "bookingDateIdx": 0,
+    "descriptionIdx": 2,
+    "valueDateIdx": 1,
+    "currencyIdx": null,
+    "amountIdx": null,
+    "creditIdx": 4,
+    "debitIdx": 3,
+    "balanceIdx": null,
+    "operationTypeIdx": null
+  },
+  "rules": {
+    "datePatterns": [
+      "dd/MM/yyyy"
+    ],
+    "decimalSeparator": ",",
+    "thousandsSeparator": " ",
+    "amountSignPolicy": "AS_IS",
+    "creditDebitPolicy": "CREDIT_POSITIVE_DEBIT_NEGATIVE",
+    "defaultValueDateFromBooking": false,
+    "descriptionCleanup": {
+      "type": "trim"
+    },
+    "bookingDateOverrideFromDescription": {
+      "enabled": false,
+      "regex": "\\b(\\d{2}\\.\\d{2})\\b",
+      "tokenDatePattern": "dd.MM",
+      "alwaysBeforeBookingDate": true
+    }
+  },
+  "filters": [
+    {
+      "type": "amount_non_zero"
+    }
+  ],
+  "transforms": [
+    {
+      "type": "normalize_ws_desc"
+    }
+  ],
+  "hints": {
+    "minColumns": 4,
+    "maxColumns": null,
+    "headerSignatureAnyOf": [
+      "Date operation",
+      "Date valeur",
+      "Libelle",
+      "Debit",
+      "Credit"
+    ]
+  }
+}

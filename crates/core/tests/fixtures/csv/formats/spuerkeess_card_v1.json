@@ -1,0 +1,66 @@
+{
+  "id": "SPUERKEESS_CARD_V1",
+  "bank": "Spuerkeess",
+  "csv": {
+    "delimiter": ";",
+    "quote": "\"",
+    "hasHeader": true,
+    "trimCells": true,
+    "skipEmptyLines": true,
+    "allowVariableColumns": true
+  },
+  "fixedCurrency": null,
+  "columns": {
+    "bookingDateIdx": 0,
+    "descriptionIdx": 1,
+    "valueDateIdx": null,
+    "currencyIdx": 4,
+    "amountIdx": 5,
+    "creditIdx": null,
+    "debitIdx": null,
+    "balanceIdx": null,
+    "operationTypeIdx": null
+  },
+  "rules": {
+    "datePatterns": [
+      "yyyy-MM-dd",
+      "dd/MM/yyyy"
+    ],
+    "decimalSeparator": ",",
+    "thousandsSeparator": " ",
+    "amountSignPolicy": "AS_IS",
+    "creditDebitPolicy": "CREDIT_POSITIVE_DEBIT_NEGATIVE",
+    "defaultValueDateFromBooking": false,
+    "descriptionCleanup": {
+      "type": "trim"
+    },
+    "bookingDateOverrideFromDescription": {
+      "enabled": false,
+      "regex": "\\b(\\d{2}\\.\\d{2})\\b",
+      "tokenDatePattern": "dd.MM",
+      "alwaysBeforeBookingDate": true
+    }
+  },
+  "filters": [
+    {
+      "type": "amount_non_zero"
+    }
+  ],
+  "transforms": [
+    {
+      "type": "normalize_ws_desc"
+    }
+  ],
+  "hints": {
+    "minColumns": 4,
+    "maxColumns": null,
+    "headerSignatureAnyOf": [
+      "Date transaction",
+      "Opération",
+      "Pays",
+      "Montant de transaction",
+      "Devise",
+      "Montant en EUR"
+    ]
+  }
+}

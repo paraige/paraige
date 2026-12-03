@@ -1,0 +1,23 @@
+[package]
+name = "paraige-mcp"
+description = "Read-only MCP server: lets an assistant query Paraige (RUST/29)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "paraige-mcp"
+path = "src/main.rs"
+
+[dependencies]
+paraige-core = { workspace = true }
+paraige-store = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+log = { workspace = true }
+env_logger = { workspace = true }
+jiff = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

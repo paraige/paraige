@@ -1,0 +1,58 @@
+{
+  "id": "REVOLUT_V1",
+  "bank": "Revolut",
+  "csv": {
+    "delimiter": ";",
+    "quote": "\"",
+    "hasHeader": true,
+    "trimCells": true,
+    "skipEmptyLines": true,
+    "allowVariableColumns": true,
+    "skipFirstLines": 0
+  },
+  "fixedCurrency": "EUR",
+  "columns": {
+    "bookingDateIdx": 3,
+    "descriptionIdx": 4,
+    "valueDateIdx": null,
+    "currencyIdx": 7,
+    "amountIdx": 5,
+    "creditIdx": null,
+    "debitIdx": null,
+    "balanceIdx": 9,
+    "operationTypeIdx": 0
+  },
+  "rules": {
+    "datePatterns": [
+      "yyyy-MM-dd HH:mm:ss"
+    ],
+    "decimalSeparator": ",",
+    "thousandsSeparator": " ",
+    "amountSignPolicy": "AS_IS",
+    "creditDebitPolicy": "CREDIT_POSITIVE_DEBIT_NEGATIVE",
+    "defaultValueDateFromBooking": false,
+    "descriptionCleanup": {
+      "type": "trim"
+    },
+    "bookingDateOverrideFromDescription": {
+      "enabled": false,
+      "regex": "",
+      "tokenDatePattern": "",
+      "alwaysBeforeBookingDate": true
+    }
+  },
+  "filters": [],
+  "transforms": [],
+  "hints": {
+    "minColumns": 10,
+    "maxColumns": null,
+    "headerSignatureAnyOf": [
+      "Type",
+      "Date de fin",
+      "Description",
+      "Montant",
+      "Devise",
+      "Solde"
+    ]
+  }
+}

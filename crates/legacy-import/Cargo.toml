@@ -1,0 +1,16 @@
+[package]
+name = "paraige-legacy-import"
+description = "One-shot copy of the Kotlin app's PostgreSQL data into the Paraige SQLite file"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+paraige-core = { workspace = true }
+paraige-store = { workspace = true }
+rusqlite = { workspace = true }
+postgres = { workspace = true }
+anyhow = { workspace = true }
+log = { workspace = true }
+env_logger = { workspace = true }

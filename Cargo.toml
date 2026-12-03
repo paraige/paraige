@@ -1,0 +1,84 @@
+[workspace]
+# Patched third-party crates (see vendor/*/PARAIGE_PATCH.md): not our crates.
+exclude = ["vendor"]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/store",
+    "crates/fetch",
+    "crates/app",
+    "crates/legacy-import",
+    "crates/mcp",
+]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+publish = false
+
+# Versions are declared once here; crates reference them with `{ workspace = true }`.
+# gpui-kit is pinned exactly: it fixes the GPUI version, whose API changes often.
+# Only dependencies actually used are listed (cargo warns about unused ones). Each fiche adds
+# its own, with the reference versions of RUST/00-architecture.md §2.
+[workspace.dependencies]
+paraige-core = { path = "crates/core" }
+paraige-store = { path = "crates/store" }
+paraige-fetch = { path = "crates/fetch" }
+gpui-kit = "=0.12.0"
+anyhow = "1"
+log = "0.4"
+env_logger = "0.11"
+rust-i18n = "4"
+jiff = "1"
+rust_decimal = "1"
+sha1 = "0.11"
+memchr = "2"
+# SQLCipher (RUST/30): an encrypted database when a key is given, a plain SQLite one otherwise.
+# OpenSSL is built with the app: the same behaviour on macOS, Windows and Linux.
+rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl"] }
+# RUST/30: system keyring (macOS Keychain, Windows Credential Manager, Linux Secret Service) and
+# the password envelope of the database key.
+# Linux: Secret Service over zbus (pure Rust, no libdbus to link: cross-compiles with zig).
+keyring = { version = "3.6", features = [
+    "apple-native",
+    "windows-native",
+    "async-secret-service",
+    "async-io",
+    "crypto-rust",
+] }
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+zeroize = "1"
+data-encoding = "2"
+getrandom = "0.2"
+dirs = "7"
+tempfile = "3"
+postgres = "0.19"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = "3"
+mlua = { version = "0.12", features = ["luau", "serialize", "send"] }
+scraper = "0.29"
+regex = "1"
+encoding_rs = "0.8"
+
+# Faster builds: less debug info for our code, dependencies (GPUI…) optimized once.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Local fix of a gpui-component 0.12.0 bug (Sankey links misplaced). Remove when fixed upstream:
+# see vendor/gpui-component/PARAIGE_PATCH.md.
+[patch.crates-io]
+gpui-component = { path = "vendor/gpui-component" }
+# Windows shaders compiled at run time, so that Windows builds can be made from macOS
+# (see vendor/gpui-pre-windows/PARAIGE_PATCH.md).
+gpui-pre-windows = { path = "vendor/gpui-pre-windows" }

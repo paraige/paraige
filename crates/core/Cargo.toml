@@ -1,0 +1,19 @@
+[package]
+name = "paraige-core"
+description = "Paraige domain types and pure business logic (no UI, no SQL, no network)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff = { workspace = true }
+rust_decimal = { workspace = true }
+sha1 = { workspace = true }
+memchr = { workspace = true }
+anyhow = { workspace = true }
+log = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+encoding_rs = { workspace = true }

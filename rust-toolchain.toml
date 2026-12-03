@@ -1,0 +1,6 @@
+# Pinned toolchain. GPUI (gpui-pre 0.3.15) needs Rust >= 1.100 (`str::trim_prefix`).
+# Honored by rustup's proxies: put `/opt/homebrew/opt/rustup/bin` before `/opt/homebrew/bin`
+# in PATH (see README.md), otherwise Homebrew's own Rust is used and the build fails.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

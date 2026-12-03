@@ -1,0 +1,22 @@
+[package]
+name = "paraige-fetch"
+description = "Paraige HTTP clients (asset prices, Enable Banking)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+paraige-core = { workspace = true }
+ureq = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+log = { workspace = true }
+jiff = { workspace = true }
+rust_decimal = { workspace = true }
+mlua = { workspace = true }
+scraper = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -1,0 +1,43 @@
+[package]
+name = "paraige"
+description = "Paraige desktop application (GPUI)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "paraige"
+path = "src/main.rs"
+
+[dependencies]
+paraige-core = { workspace = true }
+paraige-store = { workspace = true }
+paraige-fetch = { workspace = true }
+gpui-kit = { workspace = true }
+rust-i18n = { workspace = true }
+serde_json = { workspace = true }
+log = { workspace = true }
+env_logger = { workspace = true }
+anyhow = { workspace = true }
+jiff = { workspace = true }
+dirs = { workspace = true }
+
+# macOS package (RUST/25 §5): `cargo packager --release -p paraige` from the workspace root.
+[package.metadata.packager]
+product-name = "Paraige"
+identifier = "me.grison.paraige"
+description = "Suivi de patrimoine personnel"
+icons = ["assets/icon/icon.icns"]
+category = "Finance"
+formats = ["app", "dmg"]
+before-packaging-command = "cargo build --release -p paraige -p paraige-mcp"
+# The assistant server (RUST/29) ships next to the app: Contents/MacOS/paraige-mcp.
+binaries = [
+    { path = "paraige", main = true },
+    { path = "paraige-mcp", main = false },
+]
+out-dir = "../../target/release/bundle"
+
+[package.metadata.packager.macos]
+minimum-system-version = "13.0"
