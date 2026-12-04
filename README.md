@@ -34,6 +34,8 @@ default).
 Built in Rust with [GPUI](https://www.gpui.rs) (through [GPUI Kit](https://gpui-kit.com)). Interface in English
 and French.
 
+Paraige is developed with the help of [Claude](https://claude.com/claude-code), Anthropic's AI assistant.
+
 ## Features
 
 - **Home**: net worth, gross wealth and debts for the whole household or one owner, with each owner's share of
