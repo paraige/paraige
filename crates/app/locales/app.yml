@@ -871,9 +871,24 @@ admin.enabled:
 admin.error.country:
   fr: "2 lettres (ex. FR, LU)"
   en: "2 letters (e.g. FR, LU)"
-admin.error.currency:
-  fr: "3 lettres (ex. EUR)"
-  en: "3 letters (e.g. EUR)"
+transactions.converted_label:
+  fr: "Converti"
+  en: "Converted"
+transactions.converted:
+  fr: "%{amount} (%{rate}, taux BCE du %{date})"
+  en: "%{amount} (%{rate}, ECB rate of %{date})"
+transactions.no_rate:
+  fr: "Pas de taux de change à cette date : compté pour zéro dans les totaux"
+  en: "No exchange rate on that day: counted as zero in the totals"
+settings.currency:
+  fr: "Devise de référence"
+  en: "Reference currency"
+settings.currency_help:
+  fr: "Les totaux, le patrimoine, les flux et la projection sont affichés dans cette devise. Les montants dans une autre devise sont convertis au taux de la Banque centrale européenne du jour concerné (récupéré avec la mise à jour des cours)."
+  en: "Totals, net worth, flows and the projection are shown in this currency. Amounts in another currency are converted at the European Central Bank rate of their day (fetched with the price updates)."
+admin.currency_change:
+  fr: "Les soldes et mouvements déjà enregistrés ne sont pas convertis : ils seront lus dans la nouvelle devise."
+  en: "The balances and transactions already recorded are not converted: they will be read in the new currency."
 admin.error.date_required:
   fr: "Choisissez une date"
   en: "Pick a date"
@@ -2035,8 +2050,8 @@ csv_format.fixed_currency:
   fr: "Devise par défaut"
   en: "Default currency"
 csv_format.fixed_currency_help:
-  fr: "Utilisée quand le fichier n'a pas de colonne devise (ou qu'elle est vide)."
-  en: "Used when the file has no currency column (or it is empty)."
+  fr: "Utilisée quand le fichier n'a pas de colonne devise (ou qu'elle est vide). Vide : la devise du compte dans lequel on importe."
+  en: "Used when the file has no currency column (or it is empty). Empty: the currency of the account imported into."
 csv_format.balance_mode:
   fr: "Solde"
   en: "Balance"
@@ -2685,8 +2700,8 @@ holidays.delete_message:
 
 # --- Alertes (RUST/24) -----------------------------------------------------
 alerts.missing_price:
-  fr: "%{asset} : aucun cours en euros en %{year}"
-  en: "%{asset}: no price in euros in %{year}"
+  fr: "%{asset} : aucun cours en %{year}"
+  en: "%{asset}: no price in %{year}"
 alerts.stale_price:
   fr: "%{asset} : dernier cours le %{date} (il y a %{days} jours)"
   en: "%{asset}: last price on %{date} (%{days} days ago)"
@@ -2940,8 +2955,8 @@ about.release:
   fr: "build de production"
   en: "release build"
 about.text:
-  fr: "Suivi de patrimoine personnel. Vos données restent sur cet ordinateur : rien n'est envoyé, sauf les demandes de cours des actifs aux sites configurés."
-  en: "Personal wealth tracking. Your data stays on this computer: nothing is sent, except asset price requests to the configured sites."
+  fr: "Suivi de patrimoine personnel. Vos données restent sur cet ordinateur : rien n'est envoyé, sauf les demandes de cours des actifs aux sites configurés et la vérification des nouvelles versions auprès de GitHub."
+  en: "Personal wealth tracking. Your data stays on this computer: nothing is sent, except asset price requests to the configured sites and the check for new versions on GitHub."
 about.data_folder:
   fr: "Dossier des données"
   en: "Data folder"
@@ -3133,8 +3148,8 @@ projection.explain:
   fr: "Chaque mois, placements et biens évoluent au rendement de leur classe, la trésorerie au taux de ses comptes moins l'inflation ; l'épargne s'ajoute (la part placée aux placements, le reste en trésorerie) ; les emprunts suivent leur échéancier."
   en: "Each month, investments and goods move at their class's return, cash at its accounts' rate minus inflation; savings are added (the invested share to investments, the rest to cash); loans follow their schedule."
 projection.constant_euros:
-  fr: "Montants en euros d'aujourd'hui (pouvoir d'achat actuel)."
-  en: "Amounts in today's euros (current purchasing power)."
+  fr: "Montants en monnaie d'aujourd'hui (pouvoir d'achat actuel)."
+  en: "Amounts in today's money (current purchasing power)."
 projection.share_current_short:
   fr: "Actuelle"
   en: "Current"
@@ -3192,8 +3207,8 @@ asset.fees_input:
   fr: "Frais (€)"
   en: "Fees (€)"
 asset.fees_help:
-  fr: "Frais : montant total de l'opération en euros (courtage compris), pas un pourcentage."
-  en: "Fees: total amount of the operation in euros (brokerage included), not a percentage."
+  fr: "Frais : montant total de l'opération, dans la devise choisie (courtage compris), pas un pourcentage."
+  en: "Fees: total amount of the operation, in the chosen currency (brokerage included), not a percentage."
 about.disclaimer:
   fr: "Paraige est gratuite et fournie telle quelle, sans aucune garantie. Ses chiffres dépendent des données saisies et importées ; les projections sont des estimations. Rien dans Paraige ne constitue un conseil en investissement, fiscal ou financier."
   en: "Paraige is free and provided as is, without any warranty. Its figures depend on the data entered and imported; projections are estimates. Nothing in Paraige is investment, tax or financial advice."
@@ -3382,3 +3397,62 @@ encryption.saved:
 assistant.password_mode:
   fr: "Votre base est protégée par un mot de passe : l'assistant ne peut pas la lire. Pour l'utiliser, rangez la clé dans le trousseau (Paramètres › Données › Chiffrement)."
   en: "Your database is protected by a password: the assistant cannot read it. To use it, keep the key in the keyring (Settings › Data › Encryption)."
+
+# New versions, other currencies, taxes (0.1.1)
+update.title:
+  fr: "Nouvelles versions"
+  en: "New versions"
+update.setting:
+  fr: "Vérifier chaque jour si une nouvelle version est disponible"
+  en: "Check every day whether a new version is available"
+update.help:
+  fr: "Paraige demande à GitHub le numéro de la dernière version publiée. Rien d'autre n'est envoyé : ni vos données, ni d'identifiant."
+  en: "Paraige asks GitHub for the number of the latest published version. Nothing else is sent: neither your data nor any identifier."
+update.not_checked:
+  fr: "Pas encore vérifié."
+  en: "Not checked yet."
+update.checking:
+  fr: "Vérification…"
+  en: "Checking…"
+update.up_to_date:
+  fr: "Paraige est à jour (vérifié le %{date})."
+  en: "Paraige is up to date (checked on %{date})."
+update.available:
+  fr: "La version %{version} est disponible."
+  en: "Version %{version} is available."
+update.failed:
+  fr: "Vérification impossible : %{error}"
+  en: "Could not check: %{error}"
+update.check_now:
+  fr: "Vérifier maintenant"
+  en: "Check now"
+update.download:
+  fr: "Télécharger"
+  en: "Download"
+update.later:
+  fr: "Plus tard"
+  en: "Later"
+update.banner:
+  fr: "Paraige %{version} est disponible."
+  en: "Paraige %{version} is available."
+alerts.kind.update_available:
+  fr: "Nouvelle version disponible"
+  en: "New version available"
+alerts.update_available:
+  fr: "Paraige %{version} est disponible (vous avez la %{current})"
+  en: "Paraige %{version} is available (you have %{current})"
+alerts.kind.missing_fx_rate:
+  fr: "Taux de change manquant"
+  en: "Missing exchange rate"
+alerts.missing_fx_rate:
+  fr: "Aucun taux de change pour %{currency} depuis le %{since} : les montants en %{currency} comptent pour zéro. Activez la mise à jour automatique des cours, ou vérifiez que la Banque centrale européenne publie cette devise"
+  en: "No exchange rate for %{currency} since %{since}: amounts in %{currency} count for zero. Turn on automatic price updates, or check that the European Central Bank publishes this currency"
+import.other_currency:
+  fr: "Mouvements dans une autre devise que celle du compte (%{account}) : %{list}. Ils sont gardés dans leur devise et convertis dans les totaux, mais le solde du relevé serait enregistré en %{account}. Vérifiez que c'est le bon compte."
+  en: "Transactions in another currency than the account's (%{account}): %{list}. They keep their currency and are converted in the totals, but the statement's balance would be recorded in %{account}. Check that this is the right account."
+projection.tax_note:
+  fr: "Montants avant impôts : la fiscalité (plus-values, PEA, assurance-vie, prélèvements sociaux…) n'est pas prise en compte."
+  en: "Amounts before taxes: taxation (capital gains, tax-advantaged accounts, social charges…) is not taken into account."
+assets.tax_note:
+  fr: "Plus-values avant impôts : la fiscalité n'est pas prise en compte."
+  en: "Gains before taxes: taxation is not taken into account."

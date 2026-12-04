@@ -3,6 +3,13 @@
 //! - French: thousands separated by a narrow no-break space (U+202F), decimal comma,
 //!   no-break space (U+00A0) before `€` and `%`: `1 234,56 €`, `12,5 %`.
 //! - English: `,` for thousands, `.` for decimals, `€` first: `€1,234.56`, `12.5%`.
+//!
+//! Amounts are in the reference currency (`set_reference_currency`, euro by default), unless
+//! a `*_in` function names another one. A currency with a common symbol shows it (`€`, `$`,
+//! `£`, `¥`), any other its code (`1 234,56 CHF` / `CHF 1,234.56`). Currencies without minor
+//! unit (JPY, KRW…) are shown without decimals; amounts are still stored in hundredths.
+
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::settings::Locale;
 use crate::{Date, Decimal, Money, YearMonth};
@@ -10,14 +17,77 @@ use crate::{Date, Decimal, Money, YearMonth};
 const NARROW_NBSP: char = '\u{202f}';
 const NBSP: char = '\u{a0}';
 
+/// The reference currency, its three ASCII letters packed (lock-free: read for every amount).
+static REFERENCE: AtomicU32 = AtomicU32::new(pack(*b"EUR"));
+
+const fn pack(code: [u8; 3]) -> u32 {
+    (code[0] as u32) << 16 | (code[1] as u32) << 8 | code[2] as u32
+}
+
+/// Currency of the amounts formatted without one (call when the settings change). Anything
+/// but three ASCII capital letters is ignored.
+pub fn set_reference_currency(code: &str) {
+    if let Ok(bytes) = <[u8; 3]>::try_from(code.as_bytes())
+        && bytes.iter().all(u8::is_ascii_uppercase)
+    {
+        REFERENCE.store(pack(bytes), Ordering::Relaxed);
+    }
+}
+
+/// The reference currency of the formatting ("EUR").
+pub fn reference_currency() -> String {
+    let packed = REFERENCE.load(Ordering::Relaxed);
+    [(packed >> 16) as u8, (packed >> 8) as u8, packed as u8]
+        .iter()
+        .map(|byte| *byte as char)
+        .collect()
+}
+
+/// Symbol of a currency, when it has an unambiguous one.
+pub fn currency_symbol(code: &str) -> Option<&'static str> {
+    match code {
+        "EUR" => Some("€"),
+        "USD" => Some("$"),
+        "GBP" => Some("£"),
+        "JPY" => Some("¥"),
+        _ => None,
+    }
+}
+
+/// What stands for the currency beside an amount or a field: its symbol, else its code.
+pub fn currency_label(code: &str) -> String {
+    currency_symbol(code).map_or_else(|| code.to_string(), str::to_string)
+}
+
+/// Currencies without minor unit (ISO 4217), shown without decimals.
+const NO_DECIMALS: [&str; 17] = [
+    "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "UYI", "VND",
+    "VUV", "XAF", "XOF", "XPF",
+];
+
+/// Decimals shown for an amount in `code`: 0 or 2.
+pub fn currency_decimals(code: &str) -> u32 {
+    if NO_DECIMALS.contains(&code) { 0 } else { 2 }
+}
+
 /// `1 234,56 €` / `€1,234.56`; negative: `-12,50 €` / `-€12.50`.
 pub fn money(amount: Money, locale: Locale) -> String {
+    money_in(amount, &reference_currency(), locale)
+}
+
+/// [`money`] in another currency: `1 234,56 $`, `1 234 ¥`, `12,50 CHF` / `$1,234.56`.
+pub fn money_in(amount: Money, currency: &str, locale: Locale) -> String {
     let sign = if amount.is_negative() { "-" } else { "" };
-    money_with_sign(amount, sign, locale)
+    money_with_sign(amount, sign, currency, locale)
 }
 
 /// Like [`money`], with a `+` in front of positive amounts: `+1 234,56 €` / `+€1,234.56`.
 pub fn money_signed(amount: Money, locale: Locale) -> String {
+    money_signed_in(amount, &reference_currency(), locale)
+}
+
+/// [`money_signed`] in another currency.
+pub fn money_signed_in(amount: Money, currency: &str, locale: Locale) -> String {
     let sign = if amount.is_negative() {
         "-"
     } else if amount.is_positive() {
@@ -25,7 +95,7 @@ pub fn money_signed(amount: Money, locale: Locale) -> String {
     } else {
         ""
     };
-    money_with_sign(amount, sign, locale)
+    money_with_sign(amount, sign, currency, locale)
 }
 
 /// Whole euros, rounded (half away from zero), for estimates: `1 136 300 €` / `€1,136,300`.
@@ -40,14 +110,27 @@ pub fn money_whole(amount: Money, signed: bool, locale: Locale) -> String {
     } else {
         ""
     };
-    with_euro(sign, &group_thousands(&euros.to_string(), locale), locale)
+    let number = group_thousands(&euros.to_string(), locale);
+    with_currency(sign, &number, &reference_currency(), locale)
 }
 
-fn money_with_sign(amount: Money, sign: &str, locale: Locale) -> String {
+fn money_with_sign(amount: Money, sign: &str, currency: &str, locale: Locale) -> String {
     let cents = amount.cents().unsigned_abs();
-    let units = group_thousands(&(cents / 100).to_string(), locale);
-    let number = format!("{units}{}{:02}", decimal_separator(locale), cents % 100);
-    with_euro(sign, &number, locale)
+    let number = if currency_decimals(currency) == 0 {
+        // Whole units, rounded half away from zero; no "-" left for "-0".
+        let units = (cents + 50) / 100;
+        let sign = if units == 0 { "" } else { sign };
+        return with_currency(
+            sign,
+            &group_thousands(&units.to_string(), locale),
+            currency,
+            locale,
+        );
+    } else {
+        let units = group_thousands(&(cents / 100).to_string(), locale);
+        format!("{units}{}{:02}", decimal_separator(locale), cents % 100)
+    };
+    with_currency(sign, &number, currency, locale)
 }
 
 /// Short amount for chart axes: `950 €`, `12,3 k€`, `1,2 M€` / `€950`, `€12.3k`, `€1.2M`.
@@ -65,9 +148,13 @@ pub fn money_compact(euros: f64, locale: Locale) -> String {
     } else {
         ""
     };
-    match locale {
-        Locale::Fr => format!("{sign}{number}{NBSP}{suffix}€"),
-        Locale::En => format!("{sign}€{number}{suffix}"),
+    let currency = reference_currency();
+    match (currency_symbol(&currency), locale) {
+        (Some(symbol), Locale::Fr) => format!("{sign}{number}{NBSP}{suffix}{symbol}"),
+        (Some(symbol), Locale::En) => format!("{sign}{symbol}{number}{suffix}"),
+        (None, Locale::Fr) if suffix.is_empty() => format!("{sign}{number}{NBSP}{currency}"),
+        (None, Locale::Fr) => format!("{sign}{number}{NBSP}{suffix}{NBSP}{currency}"),
+        (None, Locale::En) => format!("{sign}{currency}{NBSP}{number}{suffix}"),
     }
 }
 
@@ -117,13 +204,18 @@ pub fn decimal(value: Decimal, max_decimals: u32, locale: Locale) -> String {
 
 /// A unit price, which may have more than 2 decimals: `0,1234 €`, `65 432,1 €` / `€0.1234`.
 pub fn price(value: Decimal, max_decimals: u32, locale: Locale) -> String {
+    price_in(value, max_decimals, &reference_currency(), locale)
+}
+
+/// [`price`] in another currency: `120,5 $` / `$120.5`.
+pub fn price_in(value: Decimal, max_decimals: u32, currency: &str, locale: Locale) -> String {
     let number = decimal(value.abs(), max_decimals, locale);
     let sign = if value.is_sign_negative() && !value.is_zero() {
         "-"
     } else {
         ""
     };
-    with_euro(sign, &number, locale)
+    with_currency(sign, &number, currency, locale)
 }
 
 /// `14/03/2025` / `2025-03-14`.
@@ -233,10 +325,12 @@ fn group_thousands(digits: &str, locale: Locale) -> String {
     grouped
 }
 
-fn with_euro(sign: &str, number: &str, locale: Locale) -> String {
-    match locale {
-        Locale::Fr => format!("{sign}{number}{NBSP}€"),
-        Locale::En => format!("{sign}€{number}"),
+fn with_currency(sign: &str, number: &str, currency: &str, locale: Locale) -> String {
+    match (currency_symbol(currency), locale) {
+        (Some(symbol), Locale::Fr) => format!("{sign}{number}{NBSP}{symbol}"),
+        (Some(symbol), Locale::En) => format!("{sign}{symbol}{number}"),
+        (None, Locale::Fr) => format!("{sign}{number}{NBSP}{currency}"),
+        (None, Locale::En) => format!("{sign}{currency}{NBSP}{number}"),
     }
 }
 
@@ -306,6 +400,27 @@ mod tests {
         assert_eq!(money_compact(12_340.0, En), "€12.3k");
         assert_eq!(money_compact(1_234_567.0, En), "€1.2M");
         assert_eq!(money_compact(-0.2, En), "€0");
+    }
+
+    #[test]
+    fn other_currencies() {
+        assert_eq!(money_in(cents(123456), "USD", Fr), "1\u{202f}234,56\u{a0}$");
+        assert_eq!(money_in(cents(-1250), "USD", En), "-$12.50");
+        assert_eq!(
+            money_in(cents(123456), "CHF", Fr),
+            "1\u{202f}234,56\u{a0}CHF"
+        );
+        assert_eq!(money_in(cents(123456), "CHF", En), "CHF\u{a0}1,234.56");
+        assert_eq!(money_in(cents(-1250), "SEK", En), "-SEK\u{a0}12.50");
+        // Yen: no decimals, rounded.
+        assert_eq!(money_in(cents(123450), "JPY", Fr), "1\u{202f}235\u{a0}¥");
+        assert_eq!(money_in(cents(-40), "JPY", En), "¥0");
+        assert_eq!(money_signed_in(cents(500), "GBP", En), "+£5.00");
+        assert_eq!(price_in(Decimal::from(120), 4, "USD", Fr), "120\u{a0}$");
+        assert_eq!(currency_label("USD"), "$");
+        assert_eq!(currency_label("CHF"), "CHF");
+        // Never set in the tests (global): the default is the euro.
+        assert_eq!(reference_currency(), "EUR");
     }
 
     #[test]

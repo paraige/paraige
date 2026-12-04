@@ -9,6 +9,7 @@
 mod accounts;
 mod assets;
 mod csv;
+mod fx;
 mod holidays;
 mod loans;
 mod people;
@@ -19,6 +20,7 @@ pub use assets::{
     Asset, AssetType, FetchStatus, NewAsset, NewTrade, PricePoint, PriceSource, Trade, TradeSide,
 };
 pub use csv::CsvFormatRecord;
+pub use fx::FxRate;
 pub use holidays::{Holiday, HolidayLink, LinkMode, NewHoliday};
 pub use loans::{Loan, LoanPayment, NewLoan, NewLoanPayment};
 pub use people::{Bank, Owner};

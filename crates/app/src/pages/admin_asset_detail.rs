@@ -7,6 +7,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::date_picker::{DatePicker, DatePickerEvent, DatePickerState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::select::Select;
 use gpui_kit::component::table::{DataTable, TableState};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
@@ -27,7 +28,7 @@ use crate::i18n::tr;
 use crate::nav::Route;
 use crate::pages::admin_forms::{AssetForm, TradeForm, delete_button, picked_date};
 use crate::price_fetcher;
-use crate::ui::forms::{self, owners_label};
+use crate::ui::forms::{self, ChoiceSelect, owners_label};
 use crate::ui::mini_table::{mini_table, num_col, text_col};
 use crate::ui::table::{Cell, ColumnDef, SimpleTable};
 use crate::ui::values::{self, BadgeKind};
@@ -50,10 +51,11 @@ pub struct AdminAssetDetailPage {
     key: ViewKey,
     price_date: Entity<DatePickerState>,
     price_amount: Entity<InputState>,
+    price_currency: ChoiceSelect,
     price_error: Option<SharedString>,
     prices: Entity<TableState<SimpleTable>>,
-    /// Date of each price row (most recent first).
-    price_dates: Vec<Date>,
+    /// Date and currency of each price row (most recent first).
+    price_keys: Vec<(Date, String)>,
     selection: BTreeSet<usize>,
     _subscriptions: Vec<Subscription>,
 }
@@ -71,6 +73,8 @@ impl AdminAssetDetailPage {
             state
         });
         let price_amount = cx.new(|cx| InputState::new(window, cx).placeholder("1 234,56"));
+        let usual = assets_admin::usual_currency(&app_state::data(cx).snapshot, asset_id);
+        let price_currency = forms::currency_select(&usual, window, cx);
         let prices = price_table(cx.entity().downgrade(), window, cx);
         let subscriptions = vec![
             cx.observe_global_in::<AppData>(window, |this: &mut Self, window, cx| {
@@ -82,6 +86,7 @@ impl AdminAssetDetailPage {
                 cx.notify();
             }),
             cx.subscribe(&price_date, |_, _, _: &DatePickerEvent, cx| cx.notify()),
+            cx.observe(&price_currency, |_, _, cx| cx.notify()),
             cx.subscribe(&price_amount, |this, _, _: &InputEvent, cx| {
                 this.price_error = None;
                 cx.notify();
@@ -94,9 +99,10 @@ impl AdminAssetDetailPage {
             key: app_state::view_key(cx),
             price_date,
             price_amount,
+            price_currency,
             price_error: None,
             prices,
-            price_dates: Vec::new(),
+            price_keys: Vec::new(),
             selection: BTreeSet::new(),
             _subscriptions: subscriptions,
         };
@@ -108,15 +114,18 @@ impl AdminAssetDetailPage {
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let snapshot = app_state::data(cx).snapshot.clone();
         let locale = locale(cx);
-        let mut points: Vec<PricePoint> = snapshot.prices_of(self.asset_id).to_vec();
+        let mut points: Vec<PricePoint> = snapshot.all_prices_of(self.asset_id);
         points.reverse();
-        self.price_dates = points.iter().map(|point| point.date).collect();
+        self.price_keys = points
+            .iter()
+            .map(|point| (point.date, point.currency.clone()))
+            .collect();
         let rows: Vec<Vec<Cell>> = points
             .iter()
             .map(|point| {
                 vec![
                     Cell::Date(point.date),
-                    Cell::Text(format::price(point.price, 4, locale).into()),
+                    Cell::Text(format::price_in(point.price, 4, &point.currency, locale).into()),
                     Cell::Muted(point.source.clone().into()),
                 ]
             })
@@ -151,7 +160,7 @@ impl AdminAssetDetailPage {
         let point = PricePoint {
             asset_id: self.asset_id,
             date,
-            currency: "EUR".to_string(),
+            currency: forms::selected_currency(&self.price_currency, cx),
             price,
             source: "manual".to_string(),
         };
@@ -164,14 +173,13 @@ impl AdminAssetDetailPage {
     }
 
     fn delete_prices(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let dates: Vec<Date> = self
+        let keys: Vec<(Date, String)> = self
             .selection
             .iter()
-            .filter_map(|&index| self.price_dates.get(index).copied())
+            .filter_map(|&index| self.price_keys.get(index).cloned())
             .collect();
         let asset_id = self.asset_id;
-        let message =
-            rust_i18n::t!("asset.prices_delete_message", count = dates.len()).into_owned();
+        let message = rust_i18n::t!("asset.prices_delete_message", count = keys.len()).into_owned();
         feedback::confirm_dialog(
             window,
             cx,
@@ -180,11 +188,11 @@ impl AdminAssetDetailPage {
             tr("admin.delete"),
             true,
             move |_, cx| {
-                let dates = dates.clone();
+                let keys = keys.clone();
                 app_state::run_write(cx, tr("admin.delete_failed"), move |db| {
                     db.write(|conn| {
-                        for date in &dates {
-                            paraige_store::prices::delete(conn, asset_id, *date, "EUR")?;
+                        for (date, currency) in &keys {
+                            paraige_store::prices::delete(conn, asset_id, *date, currency)?;
                         }
                         Ok(())
                     })
@@ -221,12 +229,14 @@ impl AdminAssetDetailPage {
         let locale = locale(cx);
         let today = dates::today();
         let quantity = valuation::quantity_at(&snapshot, self.owner, self.asset_id, today);
-        let price = valuation::latest_price_at(&snapshot, self.asset_id, today);
-        let value = price.map_or(Money::ZERO, |point| {
-            Money::try_from_decimal(quantity * point.price).unwrap_or(Money::ZERO)
+        // Latest price in any currency, converted (like the Assets page).
+        let quote = valuation::latest_quote_at(&snapshot, self.asset_id, today);
+        let price =
+            quote.and_then(|quote| snapshot.convert_price(quote.price, &quote.currency, today));
+        let value = price.map_or(Money::ZERO, |price| {
+            Money::try_from_decimal(quantity * price).unwrap_or(Money::ZERO)
         });
-        let (_, invested) =
-            assets::cost_basis(snapshot.trades_of(self.asset_id), self.owner, today);
+        let (_, invested) = assets::cost_basis(&snapshot, self.asset_id, self.owner, today);
         let gain = value - invested;
         let gain_pct = (!invested.is_zero()).then(|| gain.to_f64() / invested.to_f64() * 100.);
         let cell = |label: &str, value: AnyElement| {
@@ -242,18 +252,28 @@ impl AdminAssetDetailPage {
                 .child(value)
         };
         let text = |value: String| div().text_lg().child(value).into_any_element();
-        let price_text = match price {
-            Some(point) => h_flex()
-                .gap_2()
-                .items_baseline()
-                .child(div().text_lg().child(format::price(point.price, 4, locale)))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(format::date(point.date, locale)),
-                )
-                .into_any_element(),
+        let price_text = match price.zip(quote) {
+            Some((price, quote)) => {
+                // A price in another currency: as known, then its date ("120 $ · 03/12/2026").
+                let mut detail = format::date(quote.date, locale);
+                if quote.currency != snapshot.reference_currency() {
+                    detail = format!(
+                        "{} · {detail}",
+                        format::price_in(quote.price, 4, &quote.currency, locale)
+                    );
+                }
+                h_flex()
+                    .gap_2()
+                    .items_baseline()
+                    .child(div().text_lg().child(format::price(price, 4, locale)))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(detail),
+                    )
+                    .into_any_element()
+            }
             None => text("—".into()),
         };
         layout::card(
@@ -316,10 +336,14 @@ impl AdminAssetDetailPage {
                     _ => (Vec::new(), Vec::new()),
                 }
             }
+            // In the reference currency, at the rate of each price's day.
             ChartMode::Price => snapshot
-                .prices_of(self.asset_id)
+                .quotes_of(self.asset_id)
                 .iter()
-                .map(|point| (point.date, decimal::to_f64(point.price)))
+                .filter_map(|point| {
+                    let price = snapshot.convert_price(point.price, &point.currency, point.date)?;
+                    Some((point.date, decimal::to_f64(price)))
+                })
                 .unzip(),
         };
         let body = if dates_list.len() < 2 {
@@ -405,10 +429,10 @@ impl AdminAssetDetailPage {
                         .child(format::decimal(trade.quantity, 6, locale))
                         .into_any_element(),
                     div()
-                        .child(format::price(trade.price, 4, locale))
+                        .child(format::price_in(trade.price, 4, &trade.currency, locale))
                         .into_any_element(),
-                    values::money(cx, trade.fees).into_any_element(),
-                    values::money(cx, total).into_any_element(),
+                    values::money_in(cx, trade.fees, &trade.currency).into_any_element(),
+                    values::money_in(cx, total, &trade.currency).into_any_element(),
                     Button::new(ElementId::NamedInteger(
                         "trade-delete".into(),
                         trade_id as u64,
@@ -483,6 +507,12 @@ impl AdminAssetDetailPage {
                     Input::new(&self.price_amount),
                     None,
                 )))
+                .child(div().w(px(130.)).child(forms::form_row(
+                    cx,
+                    tr("admin.currency"),
+                    Select::new(&self.price_currency),
+                    None,
+                )))
                 .child(
                     Button::new("save-price")
                         .label(tr("common.save"))
@@ -498,11 +528,12 @@ impl AdminAssetDetailPage {
                     .child(error.clone()),
             );
         }
+        let currency = forms::selected_currency(&self.price_currency, cx);
         if let Some(date) = picked_date(&self.price_date, cx)
             && snapshot
-                .prices_of(self.asset_id)
-                .binary_search_by_key(&date, |point| point.date)
-                .is_ok()
+                .all_prices_of(self.asset_id)
+                .iter()
+                .any(|point| point.date == date && point.currency == currency)
         {
             let warning =
                 rust_i18n::t!("asset.price_exists", date = format::date(date, locale(cx)))
@@ -514,7 +545,7 @@ impl AdminAssetDetailPage {
                     .child(warning),
             );
         }
-        let rows = self.price_dates.len();
+        let rows = self.price_keys.len();
         let height = ((rows.min(10) + 1) as f32 * ROW_HEIGHT + 8.).max(140.);
         let selected = self.selection.len();
         let delete = Button::new("delete-prices")

@@ -104,6 +104,11 @@ fn effective_and_excluded<'a>(
     (effective, excluded)
 }
 
+/// Σ amounts in the reference currency (a transaction without rate counts for zero).
+fn total_of<T>(s: &Snapshot, txs: &[(&Tx, T)]) -> Money {
+    txs.iter().filter_map(|(tx, _)| s.tx_amount(tx)).sum()
+}
+
 /// Spent amount, budget gap and percentage.
 fn money_summary(holiday: &Holiday, total: Money) -> (Money, Option<Money>, Option<u32>) {
     let spent = if total.is_negative() { -total } else { total };
@@ -118,11 +123,11 @@ fn money_summary(holiday: &Holiday, total: Money) -> (Money, Option<Money>, Opti
 pub fn holiday_detail(s: &Snapshot, holiday: &Holiday) -> HolidayDetail {
     let links: Vec<&HolidayLink> = links_of(s, holiday.id).collect();
     let (effective, excluded) = effective_and_excluded(s, holiday, &links);
-    let total: Money = effective.iter().map(|(tx, _)| tx.amount).sum();
+    let total = total_of(s, &effective);
     let (spent, budget_diff, budget_pct) = money_summary(holiday, total);
     let mut by_category: HashMap<Option<CategoryId>, Money> = HashMap::new();
     for (tx, _) in &effective {
-        *by_category.entry(tx.category_id).or_default() += tx.amount;
+        *by_category.entry(tx.category_id).or_default() += s.tx_amount(tx).unwrap_or_default();
     }
     let mut by_category: Vec<(Option<CategoryId>, Money)> = by_category.into_iter().collect();
     by_category.sort_by_key(|(category, amount)| (std::cmp::Reverse(amount.abs()), *category));
@@ -193,7 +198,7 @@ pub fn holiday_rows(
         .map(|holiday| {
             let own = links.get(&holiday.id).map(Vec::as_slice).unwrap_or(&[]);
             let (effective, _) = effective_and_excluded(s, holiday, own);
-            let total: Money = effective.iter().map(|(tx, _)| tx.amount).sum();
+            let total = total_of(s, &effective);
             let (spent, budget_diff, budget_pct) = money_summary(holiday, total);
             HolidayRow {
                 holiday_id: holiday.id,
@@ -261,6 +266,22 @@ mod tests {
 
     fn holiday(s: &Snapshot) -> &Holiday {
         &s.holidays[0]
+    }
+
+    #[test]
+    fn spending_abroad_is_converted() {
+        let s = base()
+            .account_currency(2, "USD")
+            .fx_rate("USD", date(2025, 8, 1), "0.9")
+            .tx(2, date(2025, 8, 3), -10_000, Some(1)) // 100 $ = 90 €
+            .last_tx_currency("USD")
+            .tx(1, date(2025, 8, 4), -5_000, Some(1))
+            .build();
+        let detail = holiday_detail(&s, holiday(&s));
+        assert_eq!(detail.spent, Money::from_cents(14_000));
+        assert_eq!(detail.by_category, [(Some(1), Money::from_cents(-14_000))]);
+        let rows = holiday_rows(&s, None, "", HolidaySort::DateAsc, date(2025, 9, 1));
+        assert_eq!(rows[0].spent, Money::from_cents(14_000));
     }
 
     #[test]

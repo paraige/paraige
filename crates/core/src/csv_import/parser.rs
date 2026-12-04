@@ -179,7 +179,8 @@ fn parse_row(raw: &RawRow, compiled: &CompiledFormat) -> Result<ParsedRow, SkipR
         .filter(|text| !text.is_empty())
         .map(str::to_string)
         .or_else(|| format.fixed_currency.clone())
-        .unwrap_or_else(|| "EUR".to_string());
+        // Empty: the account's currency, given when importing (`import::plan_import`).
+        .unwrap_or_default();
 
     // 8. Amount.
     let amount = if let Some(index) = columns.amount_idx {
@@ -579,7 +580,10 @@ mod tests {
         assert_eq!(output.rows[0].line, 7);
         assert_eq!(output.rows[0].amount.cents(), 150);
         assert_eq!(output.rows[0].operation_type, None);
-        assert_eq!(output.rows[0].currency, "EUR");
+        assert_eq!(
+            output.rows[0].currency, "",
+            "the account's, given at import"
+        );
     }
 
     #[test]

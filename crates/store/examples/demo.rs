@@ -9,6 +9,10 @@
 //! `--password SECRET`: the database is then encrypted, its key sealed with that password
 //! (RUST/30), to try the unlock screen. The system keyring is never used.
 //!
+//! Thomas also has an account in dollars (fed in euros each month, a few purchases in dollars),
+//! and the S&P 500 ETF is priced and bought in dollars: the dollar's rate is generated for every
+//! business day, so that nothing is fetched.
+//!
 //! Deterministic (fixed seed). Everything is invented: people, merchants, employers, amounts.
 //! Bank names are only those the app suggests when creating a bank.
 
@@ -20,14 +24,14 @@ use paraige_core::dates::{add_days, add_months, today, weekday_index};
 use paraige_core::fingerprint::tx_fingerprint;
 use paraige_core::ids::{AccountId, AssetId, CategoryId, OwnerId};
 use paraige_core::model::{
-    AccountType, AssetType, BalancePoint, BalanceSource, MatchType, NewAccount, NewAsset,
+    AccountType, AssetType, BalancePoint, BalanceSource, FxRate, MatchType, NewAccount, NewAsset,
     NewHoliday, NewLoan, NewLoanPayment, NewTrade, NewTx, PricePoint, PriceSource, TradeSide,
 };
 use paraige_core::ownership::{OwnerShare, Share, sole_owner};
 use paraige_core::{Date, Decimal, Money};
 use paraige_store::{
-    Db, accounts, assets, balances, banks, budgets, categories, holidays, loan_payments, loans,
-    owners, prices, rules, trades, txs,
+    Db, accounts, assets, balances, banks, budgets, categories, fx_rates, holidays, loan_payments,
+    loans, owners, prices, rules, trades, txs,
 };
 
 const YEARS: i32 = 3;
@@ -114,6 +118,8 @@ struct Ids {
     life_insurance: AccountId,
     /// Retirement savings, blocked until retirement.
     retirement: AccountId,
+    /// Thomas's account in US dollars.
+    dollars: AccountId,
     categories: BTreeMap<&'static str, CategoryId>,
 }
 
@@ -218,6 +224,21 @@ fn main() -> anyhow::Result<()> {
                 blocked_until: Some(Date::new(2054, 6, 30)?),
             },
         )?;
+        let dollars = accounts::insert(
+            conn,
+            &NewAccount {
+                owners: sole_owner(thomas),
+                bank_id: Some(boursobank),
+                name: "Compte dollars".into(),
+                account_type: AccountType::Checking,
+                iban: None,
+                currency: "USD".into(),
+                opened_on: Some(start),
+                closed_on: None,
+                interest_rate: Decimal::ZERO,
+                blocked_until: None,
+            },
+        )?;
 
         let mut category_ids = BTreeMap::new();
         for &(name, fixed, income, transfer, savings) in CATEGORIES {
@@ -259,6 +280,7 @@ fn main() -> anyhow::Result<()> {
             ldds,
             life_insurance,
             retirement,
+            dollars,
             categories: category_ids,
         })
     })?;
@@ -285,6 +307,36 @@ fn main() -> anyhow::Result<()> {
             },
         )
     })?;
+
+    // Euros per dollar, every business day from a week before the start (ten-thousandths).
+    let mut usd = 0.92_f64;
+    let usd_rates: Vec<(Date, i64)> = all_days(add_days(start, -7), end)
+        .into_iter()
+        .filter(|&date| weekday_index(date) < 5)
+        .map(|date| {
+            usd = (usd * (1.0 + (rng.unit() * 2.0 - 1.0) * 0.004)).clamp(0.82, 1.02);
+            (date, (usd * 10_000.0).round() as i64)
+        })
+        .collect();
+    db.write(|conn| {
+        let rates: Vec<FxRate> = usd_rates
+            .iter()
+            .map(|&(date, rate)| FxRate {
+                currency: "USD".into(),
+                date,
+                eur_per_unit: Decimal::new(rate, 4),
+                source: "demo".into(),
+            })
+            .collect();
+        fx_rates::upsert_many(conn, &rates)
+    })?;
+    let usd_rate = |date: Date| -> f64 {
+        usd_rates
+            .iter()
+            .rev()
+            .find(|(day, _)| *day <= date)
+            .map_or(0.92, |(_, rate)| *rate as f64 / 10_000.0)
+    };
 
     // Transactions, month by month.
     let mut all: Vec<NewTx> = Vec::new();
@@ -456,6 +508,41 @@ fn main() -> anyhow::Result<()> {
             Some("Loisirs"),
             "PRLV SEPA CLUB SPORTIF",
         );
+        // 200 € to the dollar account: the bank credits the dollars at its own rate (0.5 %
+        // below the reference one), so the transfer leaves a small exchange cost.
+        if let Some(date) = day(2).filter(|date| *date <= end && *date >= start) {
+            let received = (20_000.0 / usd_rate(date) * 0.995).round() as i64;
+            all.push(new_tx(
+                ids.thomas_account,
+                date,
+                -20_000,
+                Some(ids.category("Virement interne")),
+                "VIR VERS COMPTE DOLLARS",
+            ));
+            all.push(new_tx_in(
+                ids.dollars,
+                date,
+                received,
+                Some(ids.category("Virement interne")),
+                "VIR DE COMPTE THOMAS",
+                "USD",
+            ));
+        }
+        for (d, cents, category, label) in [
+            (9, 999, "Abonnements", "APPLE.COM/BILL"),
+            (14, rng.between(2_500, 9_000), "Shopping", "AMAZON.COM"),
+        ] {
+            if let Some(date) = day(d).filter(|date| *date <= end && *date >= start) {
+                all.push(new_tx_in(
+                    ids.dollars,
+                    date,
+                    -cents,
+                    Some(ids.category(category)),
+                    label,
+                    "USD",
+                ));
+            }
+        }
         // Pays for the 3 ETF shares Thomas buys each month (see the purchases below).
         push(
             &mut all,
@@ -604,6 +691,7 @@ fn main() -> anyhow::Result<()> {
         (ids.joint, 250_000),
         (ids.camille_account, 180_000),
         (ids.thomas_account, 120_000),
+        (ids.dollars, 150_000),
     ]);
     let mut by_day: BTreeMap<(AccountId, Date), i64> = BTreeMap::new();
     for tx in &all {
@@ -693,7 +781,7 @@ fn main() -> anyhow::Result<()> {
             "ETF S&P 500",
             "DEMO-SP500",
             AssetType::Etf,
-            9_600,
+            10_500, // dollars
             0.11,
             0.009,
             None,
@@ -744,8 +832,12 @@ fn main() -> anyhow::Result<()> {
             None,
         ),
     ];
-    let mut asset_ids: Vec<(AssetId, Vec<(Date, i64)>)> = Vec::new();
+    // Id, (day, price in cents), currency.
+    type Priced = (AssetId, Vec<(Date, i64)>, &'static str);
+    let mut asset_ids: Vec<Priced> = Vec::new();
     for (label, code, asset_type, first, drift, volatility, fine_weight) in catalog {
+        // Priced (and bought) in dollars.
+        let currency = if code == "DEMO-SP500" { "USD" } else { "EUR" };
         let asset_id = db.write(|conn| {
             assets::insert(
                 conn,
@@ -775,13 +867,13 @@ fn main() -> anyhow::Result<()> {
             .map(|&(date, cents)| PricePoint {
                 asset_id,
                 date,
-                currency: "EUR".into(),
+                currency: currency.into(),
                 price: Decimal::new(cents, 2),
                 source: "demo".into(),
             })
             .collect();
         db.write(|conn| prices::upsert_many(conn, &points))?;
-        asset_ids.push((asset_id, series));
+        asset_ids.push((asset_id, series, currency));
     }
     let price_on = |asset: usize, date: Date| -> i64 {
         let series = &asset_ids[asset].1;
@@ -801,7 +893,7 @@ fn main() -> anyhow::Result<()> {
             side: TradeSide::Buy,
             quantity,
             price: Decimal::new(price_on(asset, date), 2),
-            currency: "EUR".into(),
+            currency: asset_ids[asset].2.into(),
             fees: Money::from_cents(0),
         });
     };
@@ -891,15 +983,26 @@ fn new_tx(
     category_id: Option<CategoryId>,
     label: &str,
 ) -> NewTx {
+    new_tx_in(account_id, date, cents, category_id, label, "EUR")
+}
+
+fn new_tx_in(
+    account_id: AccountId,
+    date: Date,
+    cents: i64,
+    category_id: Option<CategoryId>,
+    label: &str,
+    currency: &str,
+) -> NewTx {
     let amount = Money::from_cents(cents);
     NewTx {
         account_id,
         booking_date: date,
         value_date: None,
         amount,
-        currency: "EUR".into(),
+        currency: currency.into(),
         category_id,
-        fingerprint: tx_fingerprint(account_id, date, amount, "EUR", label),
+        fingerprint: tx_fingerprint(account_id, date, amount, currency, label),
         description: label.into(),
         raw_description: None,
         external_id: None,

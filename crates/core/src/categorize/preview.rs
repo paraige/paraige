@@ -217,7 +217,11 @@ pub fn uncategorized_groups(s: &Snapshot, index: &LabelIndex) -> Vec<LabelGroup>
             Some(LabelGroup {
                 label: entry.label.clone(),
                 tx_ids: txs.iter().map(|tx| tx.id).collect(),
-                total: txs.iter().fold(Money::ZERO, |sum, tx| sum + tx.amount),
+                // In the reference currency (left out without exchange rate).
+                total: txs
+                    .iter()
+                    .filter_map(|tx| s.tx_amount(tx))
+                    .fold(Money::ZERO, |sum, amount| sum + amount),
                 last_date: last.booking_date,
                 example: last.description.clone(),
             })

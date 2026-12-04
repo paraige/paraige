@@ -208,10 +208,12 @@ pub fn inputs(s: &Snapshot, params: &ProjectionParams, today: Date) -> Projectio
         .filter_map(|loan| {
             let share = ownership::share_for(&loan.owners, owner)?;
             let end = loans::end_date(loan);
+            let installment = share.apply(loans::monthly_payment_of(loan));
+            let installment = s.convert(installment, &loan.currency, today)?;
             (end > today).then(|| LoanEnd {
                 name: loan.name.clone(),
                 end,
-                installment: share.apply(loans::monthly_payment_of(loan)),
+                installment,
             })
         })
         .collect();
@@ -263,7 +265,9 @@ pub fn projection(s: &Snapshot, params: &ProjectionParams, today: Date) -> Proje
             .iter()
             .filter_map(|loan| {
                 let share = ownership::share_for(&loan.owners, owner)?;
-                Some(euros(share.apply(loans::remaining_at(loan, date))))
+                // At today's rate: the projection is in today's money.
+                let remaining = share.apply(loans::remaining_at(loan, date));
+                Some(euros(s.convert(remaining, &loan.currency, today)?))
             })
             .sum()
     };

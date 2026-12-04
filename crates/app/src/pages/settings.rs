@@ -90,7 +90,12 @@ pub struct SettingsPage {
     /// Result of a key test, per provider.
     test_results: Vec<(&'static str, Result<SharedString, SharedString>)>,
     tab: SettingsTab,
+    /// Reference currency (General).
+    currency: crate::ui::forms::ChoiceSelect,
+    _currency: Subscription,
     _data: Subscription,
+    /// About shows the result of the update check.
+    _updates: Subscription,
 }
 
 /// Tabs of the Settings page, listed on the left.
@@ -163,6 +168,24 @@ impl SettingsPage {
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("settings.key_placeholder")))
         };
         let local = price_fetcher::load_local(cx);
+        let reference = app_state::settings(cx).reference_currency.clone();
+        let currency = crate::ui::forms::currency_select(&reference, window, cx);
+        let currency_changed = cx.subscribe_in(
+            &currency,
+            window,
+            |_,
+             select,
+             _: &gpui_kit::component::select::SelectEvent<Vec<crate::ui::forms::Choice>>,
+             _,
+             cx| {
+                let code = crate::ui::forms::selected_currency(select, cx);
+                let mut settings = app_state::settings(cx).clone();
+                if settings.reference_currency != code {
+                    settings.reference_currency = code;
+                    app_state::save_settings(settings, cx);
+                }
+            },
+        );
         SettingsPage {
             keys: local.api_keys(),
             scripts: paraige_fetch::script::list(price_fetcher::scripts_dir().as_deref()),
@@ -175,8 +198,32 @@ impl SettingsPage {
             } else {
                 SettingsTab::default()
             },
+            currency,
+            _currency: currency_changed,
             _data: cx.observe_global::<AppData>(|_, cx| cx.notify()),
+            _updates: cx.observe_global::<crate::update_check::UpdateState>(|_, cx| cx.notify()),
         }
+    }
+
+    /// The currency every total is shown in.
+    fn currency_card(&self, cx: &Context<Self>) -> gpui_kit::Div {
+        layout::card(
+            cx,
+            Some(tr("settings.currency")),
+            v_flex()
+                .gap_2()
+                .child(
+                    div()
+                        .w(gpui_kit::px(200.))
+                        .child(gpui_kit::component::select::Select::new(&self.currency)),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr("settings.currency_help")),
+                ),
+        )
     }
 
     fn input(&self, provider: Provider) -> &Entity<InputState> {
@@ -614,7 +661,11 @@ impl Render for SettingsPage {
         );
 
         let content = match self.tab {
-            SettingsTab::General => v_flex().gap_4().child(language).child(general),
+            SettingsTab::General => v_flex()
+                .gap_4()
+                .child(language)
+                .child(self.currency_card(cx))
+                .child(general),
             SettingsTab::Appearance => v_flex().gap_4().child(appearance).child(sidebar),
             SettingsTab::Prices => v_flex().gap_4().child(prices),
             SettingsTab::Import => v_flex().gap_4().child(import_card(&settings, cx)),
@@ -625,7 +676,10 @@ impl Render for SettingsPage {
                 .child(super::settings_encryption::encryption_card(cx))
                 .child(data_card),
             SettingsTab::Assistant => v_flex().gap_4().child(assistant_card(&settings, &path, cx)),
-            SettingsTab::About => v_flex().gap_4().child(about_card(&path, cx)),
+            SettingsTab::About => v_flex()
+                .gap_4()
+                .child(about_card(&path, cx))
+                .child(update_card(&settings, cx)),
         };
         let tabs = self.render_tabs(cx);
         layout::page(
@@ -870,6 +924,74 @@ fn about_card(db_path: &std::path::Path, cx: &App) -> Div {
                     .text_color(cx.theme().muted_foreground)
                     .child(tr("about.disclaimer")),
             ),
+    )
+}
+
+/// New versions: the daily check (on/off), its last result, "Vérifier maintenant".
+fn update_card(settings: &paraige_core::settings::Settings, cx: &App) -> Div {
+    use crate::update_check::{self, UpdateStatus};
+    let muted = cx.theme().muted_foreground;
+    let state = update_check::state(cx);
+    let when = state
+        .checked_at
+        .map(|at| price_fetcher::local_time(at, settings.locale))
+        .unwrap_or_default();
+    let (text, color) = match &state.status {
+        UpdateStatus::NotChecked => (tr("update.not_checked").to_string(), muted),
+        UpdateStatus::Checking => (tr("update.checking").to_string(), muted),
+        UpdateStatus::UpToDate(_) => (
+            rust_i18n::t!("update.up_to_date", date = when).into_owned(),
+            cx.theme().success,
+        ),
+        UpdateStatus::Available(release) => (
+            rust_i18n::t!("update.available", version = release.version).into_owned(),
+            cx.theme().info,
+        ),
+        UpdateStatus::Failed(error) => (
+            rust_i18n::t!("update.failed", error = error).into_owned(),
+            cx.theme().danger,
+        ),
+    };
+    let available = matches!(state.status, UpdateStatus::Available(_));
+    let mut actions = h_flex().gap_2().child(
+        Button::new("update-check-now")
+            .label(tr("update.check_now"))
+            .icon(IconName::RefreshCw)
+            .small()
+            .disabled(state.status == UpdateStatus::Checking)
+            .on_click(|_, _, cx| update_check::check_now(cx)),
+    );
+    if available {
+        actions = actions.child(
+            Button::new("update-download")
+                .label(tr("update.download"))
+                .icon(IconName::ExternalLink)
+                .primary()
+                .small()
+                .on_click(|_, _, cx| cx.open_url(&update_check::release_url(cx))),
+        );
+    }
+    layout::card(
+        cx,
+        Some(tr("update.title")),
+        v_flex()
+            .gap_3()
+            .child(
+                Checkbox::new("update-check")
+                    .label(tr("update.setting"))
+                    .checked(settings.update_check)
+                    .on_click(|checked: &bool, _, cx| {
+                        let mut settings = app_state::settings(cx).clone();
+                        settings.update_check = *checked;
+                        app_state::save_settings(settings, cx);
+                        if *checked {
+                            update_check::check_now(cx);
+                        }
+                    }),
+            )
+            .child(div().text_sm().text_color(muted).child(tr("update.help")))
+            .child(div().text_sm().text_color(color).child(text))
+            .child(actions),
     )
 }
 

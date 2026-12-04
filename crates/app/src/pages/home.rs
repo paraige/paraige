@@ -2,7 +2,7 @@
 //! and an owner filter (RUST/07-accueil.md).
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Div, ElementId, Entity, FontWeight,
@@ -304,6 +304,7 @@ impl Render for HomePage {
         let content = v_flex()
             .gap_4()
             .children(alerts_banner(cx))
+            .children(update_banner(cx))
             .children(self.render_first_import(cx))
             .child(kpis)
             .child(layout::grid2_weighted(window, wealth, breakdown, 3., 2.))
@@ -338,6 +339,55 @@ fn alerts_banner(cx: &App) -> Option<AnyElement> {
             )
             .child(rust_i18n::t!("alerts.banner", count = count).into_owned())
             .on_click(|_, _, cx| app_state::navigate_to(Route::AdminAlerts, cx))
+            .into_any_element(),
+    )
+}
+
+/// "Paraige 0.2.0 est disponible" with "Télécharger" and "Plus tard" (dismisses the alert of
+/// this version), while the alert "update_available" is active.
+fn update_banner(cx: &App) -> Option<AnyElement> {
+    let (key, version) =
+        crate::alerts_state::state(cx)
+            .alerts
+            .iter()
+            .find_map(|alert| match &alert.kind {
+                paraige_core::alerts::AlertKind::UpdateAvailable { version } => {
+                    Some((alert.key.clone(), version.clone()))
+                }
+                _ => None,
+            })?;
+    Some(
+        h_flex()
+            .gap_2()
+            .items_center()
+            .px_3()
+            .py_1p5()
+            .rounded_md()
+            .bg(cx.theme().info.opacity(0.12))
+            .text_sm()
+            .child(
+                Icon::new(IconName::Info)
+                    .small()
+                    .text_color(cx.theme().info),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .child(rust_i18n::t!("update.banner", version = version).into_owned()),
+            )
+            .child(
+                Button::new("home-update-download")
+                    .label(tr("update.download"))
+                    .small()
+                    .on_click(|_, _, cx| cx.open_url(&crate::update_check::release_url(cx))),
+            )
+            .child(
+                Button::new("home-update-later")
+                    .label(tr("update.later"))
+                    .ghost()
+                    .small()
+                    .on_click(move |_, _, cx| crate::alerts_state::dismiss(&key, cx)),
+            )
             .into_any_element(),
     )
 }

@@ -24,7 +24,12 @@ recap, budgets, loans and investments. Drop in your statements once a week or on
 categorized from your habits and asset prices catch up on their own.
 
 Everything stays in a local SQLite database on your computer, optionally encrypted. No account, no cloud, no
-telemetry.
+telemetry. Paraige only goes online to fetch asset prices from the sources you configure and, once a day, to ask
+GitHub for the latest version number (Settings › About, can be turned off).
+
+Accounts, loans and assets can be in any currency: each amount keeps its own and is converted at the European
+Central Bank rate of its day (fetched with the prices). Totals are in the reference currency you choose (euro by
+default).
 
 Built in Rust with [GPUI](https://www.gpui.rs) (through [GPUI Kit](https://gpui-kit.com)). Interface in English
 and French.
@@ -37,8 +42,9 @@ and French.
   what is left as savings. Click any flow, slice or day to see its transactions.
 - **Recap**: a year (or all time) on one screen: net worth at the start and end, income, spending, savings rate,
   budgets kept month by month.
-- **Projection**: net worth over 30 years in today's euros, with prudent / central / favorable scenarios, loan
-  end dates and a target date for your goal.
+- **Projection**: net worth over 30 years in today's money, with prudent / central / favorable scenarios, loan
+  end dates and a target date for your goal. Amounts are before taxes: taxation differs too much from one
+  country and one account type to another to be modelled.
 - **Accounts, assets and loans**: balances and history, positions with unrealized gains, amortization tables
   compared with the payments actually made.
 - **Holidays and fixed charges**: spending per trip against its budget; a monthly calendar of recurring bills
@@ -46,12 +52,13 @@ and French.
 - **Import**: CSV, OFX/QFX and QIF statements, with bank and format detected automatically, duplicate detection
   and a one-click undo. A visual editor and a 5-step wizard describe new CSV formats without writing JSON
   (shared formats: [paraige/csv-formats](https://github.com/paraige/csv-formats)).
-- **Categorization**: rules (exact, prefix, suffix, contains) and suggestions learned from your history. Nothing
-  is saved without your confirmation, and a category set by hand is never overwritten.
+- **Categorization**: rules (exact, prefix, suffix, contains) and suggestions learned from your history, whatever
+  your bank's language: the words that identify nothing ("CARD PAYMENT", "PRLV SEPA") are learned too. Nothing is
+  saved without your confirmation, and a category set by hand is never overwritten.
 - **Automatic prices**: JustETF, EODHD, CoinGecko, gold and silver spot prices, sandboxed Lua scripts
   (gold.fr, Boursorama, or your own) and external programs in any language. Missing days are filled in.
 - **Alerts**: stale prices, accounts without a recent balance, uncategorized transactions, budgets exceeded,
-  statements waiting to be imported.
+  statements waiting to be imported, a missing exchange rate, a new version available.
 - **Assistant (MCP)**: an optional, read-only [MCP](https://modelcontextprotocol.io) server (`paraige-mcp`) lets a
   local model (LM Studio, Ollama) or an online assistant answer questions about your finances. Disabled by
   default, with a "totals only" mode that never shares labels or transactions.

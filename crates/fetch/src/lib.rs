@@ -1,4 +1,5 @@
-//! HTTP clients: asset price sources (RUST/17-prix-automatiques.md) and, later, Enable Banking.
+//! HTTP clients: asset price sources (RUST/17-prix-automatiques.md), the check for a newer
+//! release, and, later, Enable Banking.
 //!
 //! Every function here is blocking: call it from a background thread, never from the UI.
 //! One module per source, each with a `fetch` function (network) and `parse_*` functions (pure,
@@ -11,6 +12,7 @@ mod frankfurter;
 mod http;
 mod justetf;
 mod metal;
+pub mod release;
 pub mod script;
 
 use std::collections::BTreeMap;
@@ -76,6 +78,37 @@ pub fn fetch(
     Ok(fetched)
 }
 
+/// Exchange rates of `job.currency` (euros per unit, ECB working days), sorted by date, from a
+/// few days before `job.from` (a week-end or a holiday has no rate: the previous one is needed)
+/// to `job.to`. A currency the ECB does not publish gives a clear error.
+pub fn exchange_rates(
+    agent: &ureq::Agent,
+    job: &paraige_core::fx::FxJob,
+) -> anyhow::Result<Vec<paraige_core::model::FxRate>> {
+    let rates = frankfurter::rates_to_eur(agent, &job.currency, job.from, job.to).map_err(
+        |error| {
+            if format!("{error:#}").contains("HTTP 404") {
+                anyhow::anyhow!(
+                    "no exchange rate for {}: the European Central Bank does not publish this currency",
+                    job.currency
+                )
+            } else {
+                error
+            }
+        },
+    )?;
+    Ok(rates
+        .into_iter()
+        .filter(|(date, _)| *date <= job.to)
+        .map(|(date, eur_per_unit)| paraige_core::model::FxRate {
+            currency: job.currency.clone(),
+            date,
+            eur_per_unit: eur_per_unit.normalize(),
+            source: "ecb".to_string(),
+        })
+        .collect())
+}
+
 /// Time to wait after a request to this source, to respect its rate limits.
 pub fn pause_after(source: &PriceSource, keys: &ApiKeys) -> Duration {
     match source {
@@ -120,6 +153,24 @@ mod tests {
     use jiff::civil::date;
 
     use super::*;
+
+    #[test]
+    #[ignore = "network: real requests to api.frankfurter.dev"]
+    fn real_exchange_rates() {
+        let job = |currency: &str| paraige_core::fx::FxJob {
+            currency: currency.to_string(),
+            from: date(2025, 6, 2),
+            to: date(2025, 6, 6),
+        };
+        let rates = exchange_rates(&agent(), &job("USD")).unwrap();
+        assert!(rates.iter().any(|rate| rate.date == date(2025, 6, 6)));
+        assert!(rates.iter().all(|rate| rate.currency == "USD"));
+        let error = exchange_rates(&agent(), &job("ARS")).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("does not publish"),
+            "{error:#}"
+        );
+    }
 
     #[test]
     fn keeps_the_latest_quote_even_when_older() {

@@ -52,7 +52,7 @@ pub struct LoanForm {
     account: ChoiceSelect,
     name: Entity<InputState>,
     principal: Entity<InputState>,
-    currency: Entity<InputState>,
+    currency: ChoiceSelect,
     rate: Entity<InputState>,
     term: Entity<InputState>,
     start: Entity<DatePickerState>,
@@ -66,7 +66,6 @@ struct LoanErrors {
     lender: Option<SharedString>,
     name: Option<SharedString>,
     principal: Option<SharedString>,
-    currency: Option<SharedString>,
     rate: Option<SharedString>,
     term: Option<SharedString>,
     start: Option<SharedString>,
@@ -122,9 +121,8 @@ impl LoanForm {
             window,
             cx,
         );
-        let currency = text_input(
+        let currency = forms::currency_select(
             existing.as_ref().map_or("EUR", |loan| &loan.currency),
-            "EUR",
             window,
             cx,
         );
@@ -207,8 +205,7 @@ impl LoanForm {
                 }
             })
             .map_err(|error| errors.principal = Some(error));
-        let currency = paraige_core::admin::validate_currency(&self.currency.read(cx).value())
-            .map_err(|key| errors.currency = Some(tr(key)));
+        let currency = forms::selected_currency(&self.currency, cx);
         let rate_text = self.rate.read(cx).value();
         let rate = if rate_text.trim().is_empty() {
             Ok(Decimal::ZERO)
@@ -239,15 +236,8 @@ impl LoanForm {
         });
         self.errors = errors;
         cx.notify();
-        let (
-            Ok(owners),
-            Ok(new_lender),
-            Ok(principal),
-            Ok(currency),
-            Ok(rate),
-            Ok(term),
-            Ok(start),
-        ) = (owners, new_lender, principal, currency, rate, term, start)
+        let (Ok(owners), Ok(new_lender), Ok(principal), Ok(rate), Ok(term), Ok(start)) =
+            (owners, new_lender, principal, rate, term, start)
         else {
             return;
         };
@@ -374,11 +364,11 @@ impl Render for LoanForm {
                         )
                         .into_any_element(),
                     ))
-                    .child(div().w(px(90.)).child(forms::form_row(
+                    .child(div().w(px(150.)).child(forms::form_row(
                         cx,
                         tr("admin.currency"),
-                        Input::new(&self.currency),
-                        errors.currency.as_ref(),
+                        Select::new(&self.currency),
+                        None,
                     ))),
             )
             .child(
@@ -458,7 +448,7 @@ impl PaymentForm {
                     "{} · {} · {}",
                     format::date(tx.booking_date, locale),
                     tx.description,
-                    format::money(tx.amount, locale)
+                    format::money_in(tx.amount, &tx.currency, locale)
                 ),
                 Some(tx.id),
             ))
@@ -757,7 +747,7 @@ impl Render for CandidatesForm {
                             .truncate()
                             .child(tx.description.clone()),
                     )
-                    .child(div().child(format::money(tx.amount, locale))),
+                    .child(div().child(format::money_in(tx.amount, &tx.currency, locale))),
             );
         }
         let count = self.checked.len();
@@ -819,7 +809,7 @@ pub fn record_missing_installments(loan: &Loan, window: &mut Window, cx: &mut Ap
 
 /// The payments' difference with the schedule: green ahead, grey up to date, red behind;
 /// always with the words.
-pub fn difference_text(cx: &App, difference: Money) -> gpui_kit::Div {
+pub fn difference_text(cx: &App, difference: Money, currency: &str) -> gpui_kit::Div {
     let (key, color) = if difference.is_positive() {
         ("loans.payments.ahead", cx.theme().success)
     } else if difference.is_negative() {
@@ -830,7 +820,7 @@ pub fn difference_text(cx: &App, difference: Money) -> gpui_kit::Div {
     h_flex()
         .gap_1()
         .text_color(color)
-        .child(format::money_signed(difference, locale(cx)))
+        .child(format::money_signed_in(difference, currency, locale(cx)))
         .child(format!("({})", tr(key)))
 }
 

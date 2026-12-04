@@ -90,7 +90,7 @@ fn fresh_database_has_the_whole_schema() {
             [],
             |row| row.get(0),
         )?;
-        assert_eq!(tables, 22);
+        assert_eq!(tables, 23);
         let foreign_keys: i64 = conn.pragma_query_value(None, "foreign_keys", |row| row.get(0))?;
         assert_eq!(foreign_keys, 1);
         Ok(())
@@ -607,6 +607,8 @@ fn settings_save_then_load() {
         },
         mcp_enabled: true,
         mcp_aggregates_only: false,
+        update_check: false,
+        reference_currency: "USD".to_string(),
     };
     db.write(|conn| settings::save(conn, &settings)).unwrap();
     db.write(|conn| settings::save(conn, &settings)).unwrap();
@@ -861,6 +863,52 @@ fn loan_payments_insert_many_is_all_or_nothing() {
 }
 
 #[test]
+fn exchange_rates_round_trip_into_the_snapshot() {
+    let db = Db::open_in_memory().unwrap();
+    let day = |d| Date::constant(2025, 6, d);
+    let rate = |currency: &str, d, value: &str| FxRate {
+        currency: currency.to_string(),
+        date: day(d),
+        eur_per_unit: Decimal::from_str(value).unwrap(),
+        source: "ecb".to_string(),
+    };
+    db.write(|conn| {
+        fx_rates::upsert_many(
+            conn,
+            &[
+                rate("USD", 6, "0.9"),
+                rate("USD", 5, "0.91"),
+                rate("CHF", 6, "1.07"),
+            ],
+        )?;
+        // Fetched again: replaced, not duplicated.
+        fx_rates::upsert_many(conn, &[rate("USD", 6, "0.89")])
+    })
+    .unwrap();
+    let rates = db.read(fx_rates::list_all).unwrap();
+    assert_eq!(
+        rates,
+        [
+            rate("CHF", 6, "1.07"),
+            rate("USD", 5, "0.91"),
+            rate("USD", 6, "0.89")
+        ]
+    );
+    // EUR is never stored (always 1).
+    assert!(
+        db.write(|conn| fx_rates::upsert_many(conn, &[rate("EUR", 6, "1")]))
+            .is_err()
+    );
+
+    let snapshot = snapshot::load(&db).unwrap();
+    assert_eq!(
+        snapshot.eur_per_unit("USD", day(8)),
+        Some(Decimal::from_str("0.89").unwrap())
+    );
+    assert_eq!(snapshot.fx_rates_of("CHF").len(), 1);
+}
+
+#[test]
 fn price_source_and_fetch_status() {
     let db = Db::open_in_memory().unwrap();
     let id = db
@@ -969,6 +1017,97 @@ fn categorizer_on_a_database_copy() {
         "rules: agree {agree}, no rule {none}, differ {differ}; uncategorized {}: proposed {proposed}, sure {sure}",
         uncategorized.len()
     );
+}
+
+/// Proposals and rule suggestions on a real database copy (`PARAIGE_CHECK_DB`, modified: use a
+/// copy). The categories of the most recent 20 % of the categorized transactions are removed,
+/// then the proposals for them are compared with the real categories, without the rules (what
+/// the history alone learns) and with them. Prints the first rule suggestions. Never run in CI.
+#[test]
+#[ignore = "needs PARAIGE_CHECK_DB"]
+fn proposals_on_a_database_copy() {
+    use std::collections::HashMap;
+
+    use paraige_core::categorize::{
+        Categorizer, History, LabelIndex, Reason, SuggestConfig, suggest, uncategorized_groups,
+    };
+    let path = std::env::var("PARAIGE_CHECK_DB").expect("PARAIGE_CHECK_DB");
+    let db = Db::open(std::path::Path::new(&path)).unwrap();
+    let s = snapshot::load(&db).unwrap();
+    let mut categorized: Vec<_> = s
+        .txs
+        .all()
+        .iter()
+        .filter_map(|tx| Some((tx.booking_date, tx.id, tx.category_id?)))
+        .collect();
+    categorized.sort();
+    let held_out: HashMap<_, _> = categorized[categorized.len() * 4 / 5..]
+        .iter()
+        .map(|&(_, id, category)| (id, category))
+        .collect();
+    db.write(|conn| {
+        for id in held_out.keys() {
+            conn.execute("UPDATE tx SET category_id = NULL WHERE id = ?1", [id])?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    let s = snapshot::load(&db).unwrap();
+    let index = LabelIndex::new(&s);
+    let history = History::new(&index);
+    for (name, rules) in [
+        ("history only", Vec::new()),
+        ("with the rules", s.rules.clone()),
+    ] {
+        let categorizer = Categorizer::new(&rules);
+        let mut by_reason: HashMap<&str, (usize, usize)> = HashMap::new();
+        let (mut proposed, mut right, mut sure, mut sure_right) = (0, 0, 0, 0);
+        for tx in s.txs.all() {
+            let Some(truth) = held_out.get(&tx.id) else {
+                continue;
+            };
+            let Some(proposal) = history.propose(&categorizer, &tx.description) else {
+                continue;
+            };
+            let ok = proposal.category_id == *truth;
+            proposed += 1;
+            right += usize::from(ok);
+            if proposal.sure {
+                sure += 1;
+                sure_right += usize::from(ok);
+            }
+            let reason = match proposal.reason {
+                Reason::Rule { .. } => "rule",
+                Reason::SameLabel { .. } => "same label",
+                Reason::Similar { .. } => "similar",
+                Reason::FromFile => "file",
+            };
+            let counts = by_reason.entry(reason).or_default();
+            counts.0 += 1;
+            counts.1 += usize::from(ok);
+        }
+        let mut reasons: Vec<_> = by_reason.into_iter().collect();
+        reasons.sort();
+        println!(
+            "{name}: {} held out, proposed {proposed}, right {right}; sure {sure}, right \
+             {sure_right}; {reasons:?}",
+            held_out.len()
+        );
+    }
+    let labels: Vec<String> = uncategorized_groups(&s, &index)
+        .iter()
+        .flat_map(|group| std::iter::repeat_n(group.label.clone(), group.tx_ids.len()))
+        .collect();
+    let config = SuggestConfig {
+        noise_words: history.noise_words(),
+        ..SuggestConfig::default()
+    };
+    for suggestion in suggest(&labels, &config).iter().take(15) {
+        println!(
+            "suggestion {:?} {:?}: {} tx",
+            suggestion.match_type, suggestion.pattern, suggestion.support
+        );
+    }
 }
 
 /// CSV engine on real statements (`PARAIGE_CHECK_CSV_DIR`) and a real database copy

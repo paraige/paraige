@@ -120,9 +120,35 @@ fn details_body(
         .account(tx.account_id)
         .map(|account| account.owners.clone())
         .unwrap_or_default();
-    let mut body = v_flex()
-        .gap_3()
-        .child(values::money_colored(cx, tx.amount).text_2xl().text_left())
+    let mut body = v_flex().gap_3().child(
+        div().text_2xl().child(
+            values::number_colored(
+                cx,
+                format::money_signed_in(tx.amount, &tx.currency, locale),
+                tx.amount,
+            )
+            .text_left(),
+        ),
+    );
+    // Another currency: what it is worth, and at which rate (that of the booking day).
+    let reference = s.reference_currency();
+    if tx.currency != reference {
+        let converted = match (
+            s.tx_amount(tx),
+            s.fx_rate(&tx.currency, reference, tx.booking_date),
+        ) {
+            (Some(amount), Some(rate)) => rust_i18n::t!(
+                "transactions.converted",
+                amount = format::money_signed(amount, locale),
+                rate = format!("1 {} = {}", tx.currency, format::price(rate, 4, locale)),
+                date = format::date(tx.booking_date, locale)
+            )
+            .into_owned(),
+            _ => tr("transactions.no_rate").to_string(),
+        };
+        body = body.child(row(tr("transactions.converted_label"), converted));
+    }
+    body = body
         .child(row(
             tr("transactions.date"),
             format::date(tx.booking_date, locale),

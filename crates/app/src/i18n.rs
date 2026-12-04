@@ -474,7 +474,6 @@ mod tests {
             "admin.edit",
             "admin.enabled",
             "admin.error.country",
-            "admin.error.currency",
             "admin.error.date_required",
             "admin.error.dates",
             "admin.error.duplicate",

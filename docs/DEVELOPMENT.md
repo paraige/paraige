@@ -359,7 +359,7 @@ PARAIGE_DB_PATH=/tmp/paraige-1m.db cargo run -p paraige --release
 ```
 
 Entirely fictional data. Running the command again on an existing file only measures the load time.
-`PARAIGE_NO_FETCH=1` turns off the automatic price update (screenshots, tests).
+`PARAIGE_NO_FETCH=1` turns off the automatic price update and the check for a new version (screenshots, tests).
 
 ## Demo database
 

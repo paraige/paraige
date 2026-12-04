@@ -309,16 +309,39 @@ fn build_table(filter: &AccountsFilter, view: &AccountsView, cx: &App) -> Simple
     let show_owners = filter.owner.is_none();
     let show_share = !show_owners && view.rows.iter().any(|row| row.share != Share::FULL);
 
+    // Wider amounts when one is followed by its conversion ("7 095,64 $ · 6 677,00 €"): the
+    // other columns give up the room.
+    let foreign = view
+        .rows
+        .iter()
+        .any(|row| row.currency != snapshot.reference_currency());
+    let (owners_width, account_width, as_of_width, amount_width) = if foreign {
+        (120., 200., 100., 180.)
+    } else {
+        (150., 210., 100., 124.)
+    };
     let mut columns = Vec::new();
     if show_owners {
-        columns.push(ColumnDef::text("owners", tr("accounts.owners"), 150.));
+        columns.push(ColumnDef::text(
+            "owners",
+            tr("accounts.owners"),
+            owners_width,
+        ));
     }
-    columns.push(ColumnDef::text("account", tr("accounts.account"), 210.));
+    columns.push(ColumnDef::text(
+        "account",
+        tr("accounts.account"),
+        account_width,
+    ));
     if show_share {
         columns.push(ColumnDef::number("share", tr("accounts.share"), 80.));
     }
-    columns.push(ColumnDef::text("as_of", tr("accounts.as_of"), 100.));
-    columns.push(ColumnDef::number("amount", tr("common.amount"), 124.));
+    columns.push(ColumnDef::text("as_of", tr("accounts.as_of"), as_of_width));
+    columns.push(ColumnDef::number(
+        "amount",
+        tr("common.amount"),
+        amount_width,
+    ));
 
     let rows = view
         .rows
@@ -358,7 +381,12 @@ fn build_table(filter: &AccountsFilter, view: &AccountsView, cx: &App) -> Simple
                 date: row.as_of,
                 stale: row.stale,
             });
-            cells.push(Cell::Money(row.value));
+            cells.push(Cell::MoneyConverted {
+                native: row.native,
+                currency: row.currency.clone().into(),
+                value: (!row.rate_missing).then_some(row.value),
+                signed: false,
+            });
             cells
         })
         .collect();

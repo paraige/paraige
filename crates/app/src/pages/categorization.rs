@@ -55,6 +55,8 @@ pub(super) struct Analysis {
     pub(super) proposals: Vec<Option<Proposal>>,
     /// Per rule: transactions whose label matches it.
     pub(super) hit_counts: HashMap<RuleId, usize>,
+    /// Words that identify nothing, learned from the history (for the rule suggestions).
+    pub(super) noise_words: Vec<String>,
 }
 
 impl Analysis {
@@ -79,6 +81,7 @@ impl Analysis {
             groups,
             proposals,
             hit_counts,
+            noise_words: history.noise_words(),
         }
     }
 
@@ -288,7 +291,12 @@ impl CategorizationPage {
                     cells.push(vec![
                         Cell::Text(tx.description.clone().into()),
                         Cell::Muted(snapshot.account_label(tx.account_id).into()),
-                        Cell::MoneyColored(tx.amount),
+                        Cell::MoneyConverted {
+                            native: tx.amount,
+                            currency: tx.currency.clone().into(),
+                            value: snapshot.tx_amount(tx),
+                            signed: true,
+                        },
                         Cell::Date(tx.booking_date),
                         proposal_cell.clone(),
                     ]);
@@ -413,6 +421,7 @@ impl CategorizationPage {
             .collect();
         let config = SuggestConfig {
             min_support: self.min_support,
+            noise_words: self.analysis.noise_words.clone(),
             ..SuggestConfig::default()
         };
         self.suggestions = categorize::suggest(&labels, &config);
@@ -487,58 +496,71 @@ impl CategorizationPage {
         let muted = cx.theme().muted_foreground;
         let sure = self.analysis.sure_proposals().len();
         let page = cx.entity().downgrade();
+        // The switch and the button keep their size (the button goes to a second line if the
+        // column is too narrow); the help text below, on its own line.
+        let switch = filters::segmented(
+            "categorization-grouped",
+            vec![
+                (true, tr("categorization.grouped")),
+                (false, tr("categorization.detailed")),
+            ],
+            self.grouped,
+            move |grouped: &bool, _, cx| {
+                let grouped = *grouped;
+                let _ = page.update(cx, |this, cx| {
+                    this.grouped = grouped;
+                    this.rebuild_list(cx);
+                });
+            },
+        );
         let header = h_flex()
+            .flex_wrap()
             .gap_3()
             .items_center()
-            .child(filters::segmented(
-                "categorization-grouped",
-                vec![
-                    (true, tr("categorization.grouped")),
-                    (false, tr("categorization.detailed")),
-                ],
-                self.grouped,
-                move |grouped: &bool, _, cx| {
-                    let grouped = *grouped;
-                    let _ = page.update(cx, |this, cx| {
-                        this.grouped = grouped;
-                        this.rebuild_list(cx);
-                    });
-                },
-            ))
+            .child(div().flex_shrink_0().child(switch))
             .child(div().flex_1())
             .child(
-                div()
-                    .text_sm()
-                    .text_color(muted)
-                    .child(tr("categorization.proposals_help")),
-            )
-            .child(
-                Button::new("validate-sure")
-                    .label(rust_i18n::t!("categorization.validate_sure", count = sure).into_owned())
-                    .primary()
-                    .small()
-                    .disabled(sure == 0)
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        let proposals = this.analysis.sure_proposals();
-                        let count = proposals.len();
-                        let page = cx.entity().downgrade();
-                        feedback::confirm_dialog(
-                            window,
-                            cx,
-                            tr("categorization.validate_sure_title"),
-                            rust_i18n::t!("categorization.validate_sure_message", count = count)
+                div().flex_shrink_0().child(
+                    Button::new("validate-sure")
+                        .label(
+                            rust_i18n::t!("categorization.validate_sure", count = sure)
                                 .into_owned(),
-                            tr("categorization.validate"),
-                            false,
-                            move |_, cx| {
-                                let proposals = proposals.clone();
-                                let _ = page.update(cx, |this, cx| this.validate(proposals, cx));
-                            },
-                        );
-                    })),
+                        )
+                        .primary()
+                        .small()
+                        .disabled(sure == 0)
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            let proposals = this.analysis.sure_proposals();
+                            let count = proposals.len();
+                            let page = cx.entity().downgrade();
+                            feedback::confirm_dialog(
+                                window,
+                                cx,
+                                tr("categorization.validate_sure_title"),
+                                rust_i18n::t!(
+                                    "categorization.validate_sure_message",
+                                    count = count
+                                )
+                                .into_owned(),
+                                tr("categorization.validate"),
+                                false,
+                                move |_, cx| {
+                                    let proposals = proposals.clone();
+                                    let _ =
+                                        page.update(cx, |this, cx| this.validate(proposals, cx));
+                                },
+                            );
+                        })),
+                ),
             );
 
-        let mut left = v_flex().gap_3().child(header);
+        let help = div()
+            .text_sm()
+            .text_color(muted)
+            .child(tr("categorization.proposals_help"));
+        let mut left = v_flex()
+            .gap_3()
+            .child(v_flex().gap_1().child(header).child(help));
         let selected = self.selected_tx_ids().len();
         if selected > 0 {
             let with_proposal = self.selected_proposals().len();

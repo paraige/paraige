@@ -19,6 +19,7 @@ pub mod categories;
 pub mod csv_formats;
 pub mod encryption;
 pub mod fetch_status;
+pub mod fx_rates;
 pub mod holidays;
 pub mod imports;
 pub mod loan_payments;

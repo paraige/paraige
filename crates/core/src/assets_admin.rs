@@ -98,6 +98,20 @@ pub fn code_taken(
 /// Error key if `trade` would make the quantity of one of its owners negative at some date
 /// (sold before bought, or more than held), else `None`. Quantity, price and fees must also
 /// be valid (quantity > 0, price ≥ 0, fees ≥ 0).
+/// Currency proposed for a new price or trade of the asset: that of its last trade, else of its
+/// last price, else the reference currency.
+pub fn usual_currency(s: &Snapshot, asset_id: AssetId) -> String {
+    s.trades_of(asset_id)
+        .last()
+        .map(|trade| trade.currency.clone())
+        .or_else(|| {
+            s.quotes_of(asset_id)
+                .last()
+                .map(|price| price.currency.clone())
+        })
+        .unwrap_or_else(|| s.reference_currency().to_string())
+}
+
 pub fn validate_trade(s: &Snapshot, trade: &NewTrade) -> Option<&'static str> {
     if trade.quantity <= Decimal::ZERO {
         return Some("asset.error.quantity");
@@ -362,6 +376,26 @@ mod tests {
             .trade(3, 1, date(2024, 2, 1), TradeSide::Buy, "1", "300")
             .trade(3, 1, date(2024, 3, 1), TradeSide::Sell, "1", "320")
             .build()
+    }
+
+    #[test]
+    fn usual_currency_of_an_asset() {
+        let s = snapshot();
+        assert_eq!(usual_currency(&s, 1), "EUR");
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .asset(1, AssetType::Etf, "S&P 500")
+            .asset(2, AssetType::Etf, "World")
+            .asset(3, AssetType::Watch, "Montre")
+            .price_in(1, date(2024, 1, 10), "100", "USD")
+            .trade(1, 2, date(2024, 1, 10), TradeSide::Buy, "1", "100")
+            .last_trade_currency("CHF")
+            .price_in(2, date(2024, 1, 11), "100", "USD")
+            .reference_currency("GBP")
+            .build();
+        assert_eq!(usual_currency(&s, 1), "USD", "its price");
+        assert_eq!(usual_currency(&s, 2), "CHF", "its last trade first");
+        assert_eq!(usual_currency(&s, 3), "GBP", "the reference currency");
     }
 
     #[test]

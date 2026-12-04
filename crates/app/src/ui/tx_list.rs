@@ -83,6 +83,16 @@ pub struct TxList {
 }
 
 impl TxList {
+    /// An account in another currency than the reference one: amounts may come with their
+    /// conversion.
+    fn has_foreign_accounts(&self) -> bool {
+        let reference = self.snapshot.reference_currency();
+        self.snapshot
+            .accounts
+            .iter()
+            .any(|account| account.currency != reference)
+    }
+
     pub fn new(options: TxListOptions) -> TxList {
         let mut list = TxList {
             options,
@@ -216,7 +226,11 @@ impl TxList {
                     .ids
                     .iter()
                     .filter_map(|id| self.snapshot.txs.get(*id))
-                    .map(|tx| self.share_of(tx.account_id).apply(tx.amount))
+                    // In the reference currency (left out without exchange rate).
+                    .filter_map(|tx| {
+                        let amount = self.snapshot.tx_amount(tx)?;
+                        Some(self.share_of(tx.account_id).apply(amount))
+                    })
                     .sum();
                 values::money_colored(cx, total)
             }
@@ -244,11 +258,19 @@ impl TableDelegate for TxList {
     fn column(&self, col_ix: usize, _: &App) -> Column {
         let (key, title, width): (&'static str, SharedString, f32) = match self.columns[col_ix] {
             TxColumn::Date => ("date", tr("transactions.date"), 100.),
+            // Gives room to the amounts' conversion.
+            TxColumn::Description if self.has_foreign_accounts() => {
+                ("description", tr("transactions.description"), 280.)
+            }
             TxColumn::Description => ("description", tr("transactions.description"), 340.),
             TxColumn::Account => ("account", tr("accounts.account"), 200.),
             TxColumn::Owners => ("owners", tr("accounts.owners"), 150.),
             TxColumn::Share => ("share", tr("accounts.share"), 90.),
             TxColumn::Category => ("category", tr("transactions.category"), 170.),
+            // Room for the conversion of amounts in another currency.
+            TxColumn::Amount if self.has_foreign_accounts() => {
+                ("amount", tr("common.amount"), 190.)
+            }
             TxColumn::Amount => ("amount", tr("common.amount"), 130.),
         };
         let column = Column::new(key, title).width(gpui_kit::px(width));
@@ -389,7 +411,7 @@ impl TableDelegate for TxList {
                     .text_color(cx.theme().muted_foreground)
                     .child(tr("category.none")),
             },
-            TxColumn::Amount => cell.child(values::money_colored(cx, tx.amount)),
+            TxColumn::Amount => cell.child(values::tx_amount(cx, s, tx)),
         }
     }
 

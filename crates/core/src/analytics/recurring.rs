@@ -88,7 +88,7 @@ fn filtered<'a>(
         })
         .filter_map(|tx| {
             let share = s.account_share(tx.account_id, filter.owner)?;
-            Some((tx, share.apply(tx.amount)))
+            Some((tx, share.apply(s.tx_amount(tx)?)))
         })
         .collect()
 }

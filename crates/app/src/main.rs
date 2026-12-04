@@ -21,6 +21,7 @@ mod startup_error;
 mod themes;
 mod ui;
 mod unlock;
+mod update_check;
 
 use gpui_kit::*;
 use paraige_core::settings::Settings;
@@ -101,7 +102,8 @@ pub fn start(key: Option<DataKey>, cx: &mut App) {
         Ok((db, settings)) => {
             // Theme and language first: the window opens with the right ones.
             app_state::init(db, settings, cx);
-            // Before the window: the sidebar shows the alerts badge.
+            // Before the window: the sidebar shows the alerts badge, which reads both.
+            update_check::start(cx);
             alerts_state::start(cx);
             set_app_menus(cx);
             open_main_window(cx);

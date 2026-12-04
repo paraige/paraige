@@ -63,10 +63,11 @@ pub fn spending(
         if categories.is_some_and(|wanted| !wanted.contains(&tx.category_id)) {
             continue;
         }
-        let Some(share) = s.account_share(tx.account_id, owner) else {
+        let (Some(share), Some(amount)) = (s.account_share(tx.account_id, owner), s.tx_amount(tx))
+        else {
             continue;
         };
-        let amount = share.apply(tx.amount);
+        let amount = share.apply(amount);
         let category = tx.category_id.and_then(|id| s.category(id));
         let is_income = category.is_some_and(|c| c.income);
         let key = (

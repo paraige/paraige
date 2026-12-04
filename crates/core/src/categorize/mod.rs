@@ -12,7 +12,7 @@ mod suggest;
 mod trie;
 
 pub use engine::{Categorizer, RuleMatch};
-pub use learn::{History, Proposal, Reason, significant_words};
+pub use learn::{History, Proposal, Reason};
 pub use normalize::normalize;
 pub use preview::{
     LabelEntry, LabelGroup, LabelIndex, RulePreview, apply_rules_to_uncategorized, matches,
@@ -20,7 +20,9 @@ pub use preview::{
 };
 pub use suggest::{RuleSuggestion, SuggestConfig, suggest};
 
-/// Words ignored when looking for what identifies a label: payment means, connectors.
+/// Words ignored when looking for what identifies a label: payment means, connectors. A starting
+/// list (French first, then the most common payment words of English, German, Spanish and
+/// Italian statements): `History` learns the others from the categorized labels.
 pub const STOPWORDS: &[&str] = &[
     "CB",
     "CARTE",
@@ -45,4 +47,35 @@ pub const STOPWORDS: &[&str] = &[
     "AUX",
     "PAR",
     "POUR",
+    // English.
+    "CARD",
+    "PAYMENT",
+    "PURCHASE",
+    "CONTACTLESS",
+    "POS",
+    "DEBIT",
+    "TRANSFER",
+    "TO",
+    "FROM",
+    "THE",
+    "OF",
+    "AND",
+    // German.
+    "KARTENZAHLUNG",
+    "LASTSCHRIFT",
+    "GIROCARD",
+    "DER",
+    "DIE",
+    "DAS",
+    "UND",
+    "VON",
+    // Spanish, Italian.
+    "COMPRA",
+    "TARJETA",
+    "PAGO",
+    "RECIBO",
+    "TRANSFERENCIA",
+    "PAGAMENTO",
+    "BONIFICO",
+    "ADDEBITO",
 ];

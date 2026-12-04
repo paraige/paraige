@@ -85,20 +85,43 @@ pub fn alert_message(alert: &Alert, cx: &App) -> String {
         AlertKind::NewFilesToImport { count } => {
             rust_i18n::t!("alerts.files_to_import", count = count).into_owned()
         }
+        AlertKind::UpdateAvailable { version } => rust_i18n::t!(
+            "alerts.update_available",
+            version = version,
+            current = paraige_core::version::CURRENT
+        )
+        .into_owned(),
+        AlertKind::MissingFxRate { currency, since } => rust_i18n::t!(
+            "alerts.missing_fx_rate",
+            currency = currency,
+            since = format::date(*since, locale)
+        )
+        .into_owned(),
     }
 }
 
-fn target_route(target: AlertTarget) -> Route {
-    match target {
+/// "Ouvrir": the page of the alert's target, or the download page of a new version.
+fn open_target(target: AlertTarget, cx: &mut App) {
+    let route = match target {
         AlertTarget::Asset(asset_id) => Route::AdminAssetDetail {
             asset_id,
             owner: None,
         },
         AlertTarget::Account(id) => Route::AdminAccountDetail { id },
+        AlertTarget::Loan(id) => Route::AdminLoanDetail { id },
         AlertTarget::Categorization => Route::Categorization { prefill: None },
         AlertTarget::Cashflow(_) => Route::Cashflow,
         AlertTarget::Import => Route::Import,
-    }
+        AlertTarget::Update => {
+            cx.open_url(&crate::update_check::release_url(cx));
+            return;
+        }
+        AlertTarget::Prices => {
+            crate::pages::settings::open_settings(crate::pages::settings::SettingsTab::Prices, cx);
+            return;
+        }
+    };
+    app_state::navigate_to(route, cx);
 }
 
 /// Icon and colour of a severity (the icon says it too: colour is never alone).
@@ -129,7 +152,7 @@ impl AdminAlertsPage {
 
 fn alert_row(alert: &Alert, index: usize, dismissed: bool, cx: &App) -> Div {
     let (icon, color) = severity_style(alert.severity, cx);
-    let route = target_route(alert.target);
+    let target = alert.target;
     let key = alert.key.clone();
     let action = if dismissed {
         Button::new(ElementId::NamedInteger(
@@ -176,7 +199,7 @@ fn alert_row(alert: &Alert, index: usize, dismissed: bool, cx: &App) -> Div {
             ))
             .label(tr("alerts.open"))
             .small()
-            .on_click(move |_, _, cx| app_state::navigate_to(route.clone(), cx)),
+            .on_click(move |_, _, cx| open_target(target, cx)),
         )
         .child(action);
     if dismissed {

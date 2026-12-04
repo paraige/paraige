@@ -259,6 +259,12 @@ impl ProjectionPage {
                     )
                     .into_owned(),
                 ),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(tr("projection.tax_note")),
             );
 
         let slider = h_flex()

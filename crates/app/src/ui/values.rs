@@ -7,6 +7,8 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
 use gpui_kit::{
     App, Div, FontFeatures, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _, div,
 };
+use paraige_core::model::Tx;
+use paraige_core::snapshot::Snapshot;
 use paraige_core::{Date, Money, format};
 
 use crate::ui::locale;
@@ -19,6 +21,64 @@ pub fn tabular_numbers() -> FontFeatures {
 /// "1 234,56 €", right-aligned.
 pub fn money(cx: &App, amount: Money) -> Div {
     number(format::money(amount, locale(cx)), cx.theme().foreground)
+}
+
+/// An amount in another currency than the reference one: "1 234,56 $", right-aligned.
+pub fn money_in(cx: &App, amount: Money, currency: &str) -> Div {
+    number(
+        format::money_in(amount, currency, locale(cx)),
+        cx.theme().foreground,
+    )
+}
+
+/// An amount in its own currency, then what it is worth in the reference currency, smaller:
+/// "12 400,00 $ · 11 380,00 €". In the reference currency: the amount alone. `value` None: no
+/// exchange rate ("12 400,00 $ · ?").
+pub fn money_converted(
+    cx: &App,
+    native: Money,
+    currency: &str,
+    value: Option<Money>,
+    signed: bool,
+) -> Div {
+    let locale = locale(cx);
+    let text = if signed {
+        format::money_signed_in(native, currency, locale)
+    } else {
+        format::money_in(native, currency, locale)
+    };
+    let color = if signed {
+        sign_color(cx, native.cents().signum())
+    } else {
+        cx.theme().foreground
+    };
+    if currency == format::reference_currency() {
+        return number(text, color);
+    }
+    let converted = value.map_or("?".to_string(), |value| format::money(value, locale));
+    h_flex()
+        .justify_end()
+        .items_baseline()
+        .gap_1()
+        .child(number(text, color))
+        .child(
+            div()
+                .text_xs()
+                .whitespace_nowrap()
+                .font_features(tabular_numbers())
+                .text_color(cx.theme().muted_foreground)
+                .child(format!("· {converted}")),
+        )
+}
+
+/// A transaction's amount, signed and colored, in its currency (then converted, if foreign).
+pub fn tx_amount(cx: &App, s: &Snapshot, tx: &Tx) -> Div {
+    money_converted(cx, tx.amount, &tx.currency, s.tx_amount(tx), true)
+}
+
+/// Already formatted amount, colored by the sign of `amount`.
+pub fn number_colored(cx: &App, text: String, amount: Money) -> Div {
+    number(text, sign_color(cx, amount.cents().signum()))
 }
 
 /// Signed amount: green if > 0, red if < 0, grey if 0 ("+1 234,56 €").

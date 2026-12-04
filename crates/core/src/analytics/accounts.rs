@@ -26,8 +26,13 @@ pub struct AccountRow {
     pub owners: Vec<OwnerShare>,
     /// Share of the filtered owner (100 % without filter).
     pub share: Share,
-    /// Latest balance × share.
+    /// Latest balance × share, in the reference currency (zero without exchange rate).
     pub value: Money,
+    /// Latest balance × share, in the account's currency.
+    pub native: Money,
+    pub currency: String,
+    /// No exchange rate on the day: `value` is zero, `native` is not.
+    pub rate_missing: bool,
     /// Date of that balance.
     pub as_of: Option<Date>,
     pub blocked_until: Option<Date>,
@@ -40,7 +45,8 @@ pub struct AccountsView {
     /// Non-zero balances, largest first.
     pub rows: Vec<AccountRow>,
     pub total: Money,
-    /// Open accounts whose balance is zero (not listed).
+    /// Open accounts whose balance is zero (not listed; an account without exchange rate is
+    /// listed).
     pub hidden_zero_count: usize,
     /// Types with at least one open account (for the owner filter): the type tabs.
     pub available_types: Vec<AccountType>,
@@ -68,10 +74,10 @@ pub fn accounts_view(
     let types = filter.account_type.map(|account_type| [account_type]);
     let values =
         valuation::account_values_at(s, today, filter.owner, types.as_ref().map(|t| &t[..]));
-    let hidden_zero_count = values.iter().filter(|value| value.value.is_zero()).count();
+    let hidden_zero_count = values.iter().filter(|value| value.native.is_zero()).count();
     let mut rows: Vec<AccountRow> = values
         .into_iter()
-        .filter(|value| !value.value.is_zero())
+        .filter(|value| !value.native.is_zero())
         .filter_map(|value| {
             let account = s.account(value.account_id)?;
             Some(AccountRow {
@@ -79,6 +85,9 @@ pub fn accounts_view(
                 owners: account.owners.clone(),
                 share: value.share,
                 value: value.value,
+                native: value.native,
+                currency: account.currency.clone(),
+                rate_missing: value.rate_missing,
                 as_of: value.as_of,
                 blocked_until: account.blocked_until.filter(|until| *until > today),
                 stale: value.as_of.is_none_or(|as_of| as_of < stale_before),
@@ -97,7 +106,11 @@ pub fn accounts_view(
     let series = rows
         .iter()
         .map(|row| {
-            let values = account_daily_values(s, row.account_id, chart_start, today)
+            let native = account_daily_values(s, row.account_id, chart_start, today);
+            let currency = s
+                .account(row.account_id)
+                .map_or(crate::fx::EUR, |account| account.currency.as_str());
+            let values = convert_daily(s, &native, currency, chart_start, today)
                 .into_iter()
                 .map(|value| row.share.apply(value))
                 .collect();
@@ -115,7 +128,30 @@ pub fn accounts_view(
     }
 }
 
-/// Balance of the account each day from `start` to `end` (inclusive): the last balance on or
+/// Daily amounts in `currency` (day `start + i` at index i), in the reference currency at the
+/// rate of each day; zero on a day without rate.
+pub fn convert_daily(
+    s: &Snapshot,
+    values: &[Money],
+    currency: &str,
+    start: Date,
+    end: Date,
+) -> Vec<Money> {
+    let Some(rates) = s.daily_rates(currency, start, end) else {
+        return values.to_vec();
+    };
+    values
+        .iter()
+        .zip(rates)
+        .map(|(value, rate)| {
+            rate.and_then(|rate| Money::try_from_decimal(value.to_decimal() * rate).ok())
+                .unwrap_or(Money::ZERO)
+        })
+        .collect()
+}
+
+/// Balance of the account each day from `start` to `end` (inclusive), in its own currency: the
+/// last balance on or
 /// before the day, zero before the first balance and from the closing day on.
 /// One pass over days and balances (O(days + balances)).
 pub fn account_daily_values(
@@ -169,6 +205,21 @@ mod tests {
             .build();
         let values = account_daily_values(&s, 1, date(2025, 3, 1), date(2025, 3, 12));
         assert_eq!(cents(&values), [vec![100; 9], vec![250; 3]].concat());
+    }
+
+    #[test]
+    fn the_series_of_a_dollar_account_is_converted_day_by_day() {
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, AccountType::Checking)
+            .account_currency(1, "USD")
+            .balance(1, date(2025, 3, 1), 10_000)
+            .fx_rate("USD", date(2025, 3, 1), "0.9")
+            .fx_rate("USD", date(2025, 3, 3), "0.8")
+            .build();
+        let native = account_daily_values(&s, 1, date(2025, 3, 1), date(2025, 3, 3));
+        let values = convert_daily(&s, &native, "USD", date(2025, 3, 1), date(2025, 3, 3));
+        assert_eq!(cents(&values), [9_000, 9_000, 8_000]);
     }
 
     #[test]

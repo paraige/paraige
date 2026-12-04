@@ -1155,94 +1155,99 @@ impl ImportPreviewPage {
                         })
                 });
             let page = cx.entity().downgrade();
-            list = list.child(
-                h_flex()
-                    .gap_3()
-                    .px_2()
-                    .py_1()
-                    .items_center()
-                    .text_sm()
-                    .border_t_1()
-                    .border_color(cx.theme().border)
-                    .child(
-                        Checkbox::new(ElementId::NamedInteger(
-                            "import-include".into(),
-                            index as u64,
+            list =
+                list.child(
+                    h_flex()
+                        .gap_3()
+                        .px_2()
+                        .py_1()
+                        .items_center()
+                        .text_sm()
+                        .border_t_1()
+                        .border_color(cx.theme().border)
+                        .child(
+                            Checkbox::new(ElementId::NamedInteger(
+                                "import-include".into(),
+                                index as u64,
+                            ))
+                            .checked(choice.include)
+                            .on_click(move |checked: &bool, _, cx| {
+                                let checked = *checked;
+                                let _ = page.update(cx, |this, cx| {
+                                    if let Some(choice) = this.choices.get_mut(index) {
+                                        choice.include = checked;
+                                    }
+                                    cx.notify();
+                                });
+                            }),
+                        )
+                        .child(date)
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .id(ElementId::NamedInteger(
+                                            "import-label".into(),
+                                            index as u64,
+                                        ))
+                                        .truncate()
+                                        .cursor_pointer()
+                                        .child(label)
+                                        .on_click(move |_, window, cx| {
+                                            input.update(cx, |input, cx| {
+                                                input.set_value(pattern.clone(), window, cx)
+                                            });
+                                        }),
+                                )
+                                .children(existing.map(|text| {
+                                    div()
+                                        .truncate()
+                                        .text_xs()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(text)
+                                })),
+                        )
+                        .children(badge.map(|(text, kind)| {
+                            div()
+                                .max_w(px(220.))
+                                .truncate()
+                                .child(values::badge(text, kind))
+                        }))
+                        .children(offer)
+                        .child(div().w(px(110.)).flex().justify_end().child(
+                            values::number_colored(
+                                cx,
+                                paraige_core::format::money_signed_in(
+                                    row.amount,
+                                    &row.currency,
+                                    crate::ui::locale(cx),
+                                ),
+                                row.amount,
+                            ),
                         ))
-                        .checked(choice.include)
-                        .on_click(move |checked: &bool, _, cx| {
-                            let checked = *checked;
-                            let _ = page.update(cx, |this, cx| {
-                                if let Some(choice) = this.choices.get_mut(index) {
-                                    choice.include = checked;
-                                }
-                                cx.notify();
-                            });
-                        }),
-                    )
-                    .child(date)
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .id(ElementId::NamedInteger(
-                                        "import-label".into(),
-                                        index as u64,
-                                    ))
-                                    .truncate()
-                                    .cursor_pointer()
-                                    .child(label)
-                                    .on_click(move |_, window, cx| {
-                                        input.update(cx, |input, cx| {
-                                            input.set_value(pattern.clone(), window, cx)
-                                        });
+                        .child(
+                            div()
+                                .w(px(100.))
+                                .flex()
+                                .justify_end()
+                                .text_color(cx.theme().muted_foreground)
+                                .children(row.balance.map(|b| values::money(cx, b))),
+                        )
+                        .child(
+                            div().w(px(210.)).children(
+                                self.category_selects
+                                    .get(index)
+                                    .and_then(Option::as_ref)
+                                    .map(|select| {
+                                        Select::new(select)
+                                            .small()
+                                            .placeholder(tr("transactions.choose_category"))
                                     }),
-                            )
-                            .children(existing.map(|text| {
-                                div()
-                                    .truncate()
-                                    .text_xs()
-                                    .text_color(cx.theme().muted_foreground)
-                                    .child(text)
-                            })),
-                    )
-                    .children(badge.map(|(text, kind)| {
-                        div()
-                            .max_w(px(220.))
-                            .truncate()
-                            .child(values::badge(text, kind))
-                    }))
-                    .children(offer)
-                    .child(
-                        div()
-                            .w(px(110.))
-                            .flex()
-                            .justify_end()
-                            .child(values::money_colored(cx, row.amount)),
-                    )
-                    .child(
-                        div()
-                            .w(px(100.))
-                            .flex()
-                            .justify_end()
-                            .text_color(cx.theme().muted_foreground)
-                            .children(row.balance.map(|b| values::money(cx, b))),
-                    )
-                    .child(
-                        div().w(px(210.)).children(
-                            self.category_selects
-                                .get(index)
-                                .and_then(Option::as_ref)
-                                .map(|select| {
-                                    Select::new(select)
-                                        .small()
-                                        .placeholder(tr("transactions.choose_category"))
-                                }),
+                            ),
                         ),
-                    ),
-            );
+                );
         }
         list
     }
@@ -1282,7 +1287,7 @@ impl ImportPreviewPage {
                                 .child(values::date_text(cx, row.booking_date)),
                         )
                         .child(div().flex_1().truncate().child(row.description.clone()))
-                        .child(values::money(cx, row.amount)),
+                        .child(values::money_in(cx, row.amount, &row.currency)),
                 );
             }
             list
@@ -1384,6 +1389,15 @@ impl Render for ImportPreviewPage {
         if let Some(batch) = already_imported(&snapshot, &file.sha1, &file.name) {
             content = content.child(already_banner(batch, cx));
         }
+        if let (Some(plan), Some(account)) = (
+            self.plan.as_ref(),
+            self.account_id.and_then(|id| snapshot.account(id)),
+        ) {
+            let others = plan.other_currencies(&account.currency);
+            if !others.is_empty() {
+                content = content.child(currency_banner(&account.currency, &others, cx));
+            }
+        }
         if self.format_row.is_none() && !self.is_statement() {
             let bank = self.bank_id;
             let path = self.path.clone();
@@ -1475,6 +1489,29 @@ impl Render for ImportPreviewPage {
         content = content.child(footer);
         layout::page(cx, name, back, content)
     }
+}
+
+/// "12 mouvements sont en USD alors que le compte est en EUR…": only one currency is handled
+/// for now, so these amounts would be counted as the account's currency.
+fn currency_banner(account_currency: &str, others: &[(String, usize)], cx: &App) -> Div {
+    let list = others
+        .iter()
+        .map(|(currency, count)| format!("{count} {currency}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    div()
+        .p_3()
+        .rounded_md()
+        .bg(cx.theme().warning.opacity(0.12))
+        .text_sm()
+        .child(
+            rust_i18n::t!(
+                "import.other_currency",
+                list = list,
+                account = account_currency
+            )
+            .into_owned(),
+        )
 }
 
 /// "Ce fichier a déjà été importé le 12/11/2026 (42 mouvements)."

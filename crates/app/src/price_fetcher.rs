@@ -1,5 +1,7 @@
 //! Automatic price updates (RUST/17-prix-automatiques.md): at start-up, then every
-//! `fetch.interval_hours`, and from the buttons. The network calls run on a background thread;
+//! `fetch.interval_hours`, and from the buttons. The exchange rates of the currencies in use
+//! (`paraige_core::fx`) are brought up to date at the same time; none is asked for when only
+//! euros are used. The network calls run on a background thread;
 //! one update at a time (`AppData::fetch_running`).
 //!
 //! `PARAIGE_NO_FETCH=1` disables the automatic updates (screenshots, tests on a synthetic base).
@@ -9,8 +11,9 @@ use std::time::Duration;
 
 use gpui_kit::App;
 use paraige_core::dates;
+use paraige_core::fx::{self, FxJob};
 use paraige_core::ids::AssetId;
-use paraige_core::model::{FetchStatus, PricePoint, PriceSource};
+use paraige_core::model::{FetchStatus, FxRate, PricePoint, PriceSource};
 use paraige_core::price_fetch::{self, ApiKeys, FetchJob};
 use paraige_core::{Date, Decimal, Timestamp};
 use paraige_fetch::Extensions;
@@ -52,6 +55,7 @@ pub fn start_scheduler(cx: &mut App) {
         log::info!("automatic price updates disabled (PARAIGE_NO_FETCH)");
         return;
     }
+    watch_currencies(cx);
     cx.spawn(async move |cx| {
         // Let the first snapshot load.
         cx.background_executor().timer(Duration::from_secs(5)).await;
@@ -66,6 +70,37 @@ pub fn start_scheduler(cx: &mut App) {
             cx.background_executor()
                 .timer(Duration::from_secs(u64::from(hours) * 3600))
                 .await;
+        }
+    })
+    .detach();
+}
+
+/// A currency appears (new account in dollars, another reference currency…): its rates are
+/// fetched at once, not at the next scheduled update. Checked once per data version; the
+/// first load is left to the scheduler.
+fn watch_currencies(cx: &mut App) {
+    use std::cell::RefCell;
+    use std::collections::BTreeSet;
+    use std::rc::Rc;
+
+    let seen: Rc<RefCell<(u64, Option<BTreeSet<String>>)>> = Rc::default();
+    cx.observe_global::<AppData>(move |cx| {
+        let data = app_state::data(cx);
+        let mut seen = seen.borrow_mut();
+        if data.version == 0 || data.version == seen.0 {
+            return;
+        }
+        seen.0 = data.version;
+        let today = dates::today();
+        let currencies: BTreeSet<String> = fx::currencies_needed(&data.snapshot, today)
+            .into_keys()
+            .collect();
+        let previous = seen.1.replace(currencies.clone());
+        let new = previous.is_some_and(|previous| !currencies.is_subset(&previous));
+        if new && data.settings.fetch_enabled && !data.fetch_running {
+            log::info!("new currency to convert: fetching its exchange rates");
+            drop(seen);
+            run(cx, None, false);
         }
     })
     .detach();
@@ -140,8 +175,15 @@ fn run(cx: &mut App, only: Option<AssetId>, manual: bool) {
         return;
     }
     let snapshot = app_state::data(cx).snapshot.clone();
-    let jobs = price_fetch::fetch_jobs(&snapshot, dates::today(), only);
-    if jobs.is_empty() {
+    let today = dates::today();
+    let jobs = price_fetch::fetch_jobs(&snapshot, today, only);
+    // Rates with a full update only (not with the "update" button of one asset).
+    let fx_jobs = if only.is_none() {
+        fx::fx_jobs(&snapshot, today)
+    } else {
+        Vec::new()
+    };
+    if jobs.is_empty() && fx_jobs.is_empty() {
         if manual {
             app_state::push_notice(Notice::success(tr("fetch.nothing_to_do")), cx);
         }
@@ -151,10 +193,14 @@ fn run(cx: &mut App, only: Option<AssetId>, manual: bool) {
     let (keys, extensions) = (config.api_keys(), extensions(&config));
     let db = app_state::data(cx).db.clone();
     cx.global_mut::<AppData>().fetch_running = true;
-    log::info!("price update: {} asset(s)", jobs.len());
+    log::info!(
+        "price update: {} asset(s), {} exchange rate range(s)",
+        jobs.len(),
+        fx_jobs.len()
+    );
 
     let task = cx.background_executor().spawn(async move {
-        let outcome = fetch_and_save(&db, &snapshot, &jobs, &keys, &extensions);
+        let outcome = fetch_and_save(&db, &snapshot, &jobs, &fx_jobs, &keys, &extensions);
         // Statuses or prices could not be saved: shown as an error.
         outcome.map_err(|error| format!("{error:#}"))
     });
@@ -189,11 +235,13 @@ fn run(cx: &mut App, only: Option<AssetId>, manual: bool) {
 }
 
 /// Blocking (background thread): fetches each asset in turn, pausing between requests, then
-/// saves the prices, the statuses and the codes found, in one write.
+/// the exchange rates, then saves the prices, the statuses, the codes found and the rates, in
+/// one write.
 fn fetch_and_save(
     db: &Db,
     snapshot: &paraige_core::snapshot::Snapshot,
     jobs: &[FetchJob],
+    fx_jobs: &[FxJob],
     keys: &ApiKeys,
     extensions: &Extensions,
 ) -> anyhow::Result<Outcome> {
@@ -254,8 +302,35 @@ fn fetch_and_save(
         }
     }
 
+    let mut rates: Vec<FxRate> = Vec::new();
+    for (index, job) in fx_jobs.iter().enumerate() {
+        if index > 0 || !jobs.is_empty() {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+        match paraige_fetch::exchange_rates(&agent, job) {
+            Ok(fetched) => {
+                log::info!(
+                    "exchange rates: {} from {} to {}: {} rate(s)",
+                    job.currency,
+                    job.from,
+                    job.to,
+                    fetched.len()
+                );
+                rates.extend(fetched);
+                outcome.ok += 1;
+            }
+            Err(error) => {
+                // Reported by the alerts when a rate is missing (a currency without any rate,
+                // or rates too old).
+                log::warn!("exchange rates: {}: {error:#}", job.currency);
+                outcome.errors += 1;
+            }
+        }
+    }
+
     db.write(|conn| {
         paraige_store::prices::upsert_many(conn, &prices)?;
+        paraige_store::fx_rates::upsert_many(conn, &rates)?;
         paraige_store::fetch_status::upsert_many(conn, &statuses)?;
         for (asset_id, code) in &resolved {
             paraige_store::assets::set_source_code(conn, *asset_id, code)?;

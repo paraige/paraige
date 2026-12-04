@@ -52,7 +52,7 @@ pub fn recap_years(s: &Snapshot) -> Vec<i16> {
         );
     }
     for asset in &s.assets {
-        years.extend(s.prices_of(asset.id).iter().map(|point| point.date.year()));
+        years.extend(s.quotes_of(asset.id).iter().map(|point| point.date.year()));
     }
     years.into_iter().collect()
 }
@@ -66,7 +66,7 @@ fn first_data_date(s: &Snapshot) -> Option<Date> {
     let prices = s
         .assets
         .iter()
-        .filter_map(|asset| s.prices_of(asset.id).first().map(|point| point.date));
+        .filter_map(|asset| s.quotes_of(asset.id).first().map(|point| point.date));
     s.txs
         .first_date()
         .into_iter()
@@ -264,10 +264,11 @@ fn in_out(s: &Snapshot, start: Date, end: Date, months: usize, owner: Option<Own
     let mut out_sum = Money::ZERO;
     let mut savings_sum = Money::ZERO;
     for tx in s.txs.range(start, end_exclusive) {
-        let Some(share) = s.account_share(tx.account_id, owner) else {
+        let (Some(share), Some(amount)) = (s.account_share(tx.account_id, owner), s.tx_amount(tx))
+        else {
             continue;
         };
-        let amount = share.apply(tx.amount);
+        let amount = share.apply(amount);
         let category = tx.category_id.and_then(|id| s.category(id));
         if category.is_some_and(|c| c.income) {
             if amount.is_positive() {
@@ -323,23 +324,29 @@ fn loan_principal(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) 
             let Some(row) = schedule.iter().find(|row| YearMonth::of(row.date) == month) else {
                 continue;
             };
-            // Never more than what was paid (a partial payment).
+            // Never more than what was paid (a partial payment). In the loan's currency, then
+            // converted at the rate of the payment's day.
             let principal = row.principal.min(payment.amount);
-            total += share.apply(principal);
+            if let Some(principal) = s.convert(principal, &loan.currency, payment.date) {
+                total += share.apply(principal);
+            }
         }
     }
     total
 }
 
-/// Net purchases of assets in EUR over the period: buys (quantity × price + fees) minus
-/// sales (quantity × price − fees), at the owner's share. Trades in another currency are left
-/// out.
+/// Net purchases of assets over the period: buys (quantity × price + fees) minus sales
+/// (quantity × price − fees), at the owner's share, each converted to the reference currency at
+/// the rate of its day (a trade without rate is left out).
 fn assets_bought(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) -> Money {
     let mut total = Decimal::ZERO;
     for trade in &s.trades {
-        if trade.date < start || trade.date > end || trade.currency != "EUR" {
+        if trade.date < start || trade.date > end {
             continue;
         }
+        let Some(rate) = s.fx_rate(&trade.currency, s.reference_currency(), trade.date) else {
+            continue;
+        };
         let Some(share) = ownership::share_for(&trade.owners, owner) else {
             continue;
         };
@@ -349,7 +356,7 @@ fn assets_bought(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) -
             TradeSide::Buy => gross + fees,
             TradeSide::Sell => -(gross - fees),
         };
-        total += share.apply_decimal(net);
+        total += share.apply_decimal(net) * rate;
     }
     Money::try_from_decimal(total).unwrap_or_default()
 }
@@ -410,7 +417,8 @@ fn group(members: &[&EntityEvolution]) -> GroupEvolution {
     }
 }
 
-/// First and last balance of each account in the period, while it is open.
+/// First and last balance of each account in the period, while it is open; in the reference
+/// currency at the rate of each balance's date (balances without rate are skipped).
 fn account_evolutions(
     s: &Snapshot,
     start: Date,
@@ -426,7 +434,11 @@ fn account_evolutions(
                 .iter()
                 .filter(|point| point.date >= start && point.date <= end)
                 .filter(|point| account.is_open_at(point.date))
-                .map(|point| (point.date, share.apply(point.amount)));
+                .filter_map(|point| {
+                    let value =
+                        s.convert(share.apply(point.amount), &account.currency, point.date)?;
+                    Some((point.date, value))
+                });
             let first = points.next()?;
             let last = points.next_back().unwrap_or(first);
             let mut entity = evolution(
@@ -442,7 +454,7 @@ fn account_evolutions(
 }
 
 /// One line per (owner, asset): values at the price dates of the period where the owner holds
-/// a non-zero quantity.
+/// a non-zero quantity (prices in any currency, converted at the rate of their date).
 fn position_evolutions(
     s: &Snapshot,
     start: Date,
@@ -457,7 +469,7 @@ fn position_evolutions(
             .flat_map(|trade| trade.owners.iter().map(|share| share.owner_id))
             .filter(|holder| owner.is_none_or(|owner| owner == *holder))
             .collect();
-        let prices = s.prices_of(asset.id);
+        let prices = s.quotes_of(asset.id);
         let from = prices.partition_point(|price| price.date < start);
         let to = prices.partition_point(|price| price.date <= end);
         for holder in holders {
@@ -477,7 +489,10 @@ fn position_evolutions(
                 if quantity.is_zero() {
                     continue;
                 }
-                let value = Money::try_from_decimal(quantity * price.price).unwrap_or(Money::ZERO);
+                let Some(unit) = s.convert_price(price.price, &price.currency, price.date) else {
+                    continue;
+                };
+                let value = Money::try_from_decimal(quantity * unit).unwrap_or(Money::ZERO);
                 first.get_or_insert((price.date, value));
                 last = Some((price.date, value));
             }
@@ -523,6 +538,9 @@ fn loan_evolutions(
             };
             let last_date = end.min(last_installment);
             let last = (last_date, loans::remaining_at(loan, last_date));
+            // In the reference currency at the rate of each date.
+            let first = (first.0, s.convert(first.1, &loan.currency, first.0)?);
+            let last = (last.0, s.convert(last.1, &loan.currency, last.0)?);
             let mut entity = evolution(
                 EntityKind::Loan,
                 BreakdownKey::Loans,
@@ -651,6 +669,36 @@ mod tests {
         // 2 × 100 + 1 − (150 − 1) = 52 €, shown beside (not added to the savings).
         assert_eq!(in_out.assets_bought.cents(), 5_200);
         assert_eq!(in_out.savings_rate.map(|r| r.round()), Some(67.));
+    }
+
+    #[test]
+    fn a_year_in_dollars_and_euros() {
+        use crate::model::{AssetType, TradeSide};
+        // 1 $ = 0.90 € all year; a loan in dollars, an ETF bought in dollars.
+        let s = base()
+            .account(3, 1, AccountType::Checking)
+            .account_currency(3, "USD")
+            .asset(1, AssetType::Etf, "S&P 500")
+            .fx_rate("USD", date(2024, 1, 1), "0.9")
+            .tx(1, date(2024, 1, 5), 300_000, Some(1)) // salary in euros
+            .tx(3, date(2024, 1, 6), -100_000, Some(2)) // groceries: 1 000 $
+            .last_tx_currency("USD")
+            .loan(1, &[(1, 10_000)], 1_200_000, "0", date(2024, 1, 1), 12)
+            .loan_currency(1, "USD")
+            .tx(3, date(2024, 2, 1), -100_000, None) // installment: 1 000 $
+            .last_tx_currency("USD")
+            .loan_payment_of_last_tx(1)
+            .trade(1, 1, date(2024, 3, 1), TradeSide::Buy, "2", "100")
+            .last_trade_currency("USD")
+            .build();
+        let in_out = recap(&s, RecapPeriod::Year(2024), None, today())
+            .unwrap()
+            .in_out;
+        assert_eq!(in_out.income.cents(), 300_000);
+        // 900 € of groceries; the installment is all principal (900 € out, 900 € back).
+        assert_eq!(in_out.spending.cents(), 90_000);
+        assert_eq!(in_out.loan_principal.cents(), 90_000);
+        assert_eq!(in_out.assets_bought.cents(), 18_000);
     }
 
     #[test]

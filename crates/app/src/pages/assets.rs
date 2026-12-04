@@ -284,6 +284,12 @@ impl Render for AssetsPage {
                 .gap_4()
                 .child(layout::grid2_weighted(window, table, breakdown, 3., 2.))
                 .child(evolution)
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr("assets.tax_note")),
+                )
                 .into_any_element()
         };
         layout::page(cx, tr("nav.assets"), actions, content)
@@ -348,11 +354,16 @@ fn build_table(
                         .unwrap_or_default()
                         .into(),
                 ));
+                // A price in another currency: as known ("120 $"), the value is converted.
                 cells.push(Cell::Text(
-                    row.price
-                        .map(|price| format::price(price, 4, locale))
-                        .unwrap_or_else(|| "—".to_string())
-                        .into(),
+                    match (&row.native_price, row.price) {
+                        (Some((price, currency)), _) => {
+                            format::price_in(*price, 4, currency, locale)
+                        }
+                        (None, Some(price)) => format::price(price, 4, locale),
+                        (None, None) => "—".to_string(),
+                    }
+                    .into(),
                 ));
                 let fetchable = match row.key {
                     HoldingKey::Asset(asset_id) => snapshot

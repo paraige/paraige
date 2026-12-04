@@ -69,7 +69,7 @@ fn new_format(bank_name: &str, cx: &App) -> CsvFormat {
         id: suggest_format_id(bank_name, &taken),
         bank: bank_name.to_string(),
         csv: Default::default(),
-        fixed_currency: Some("EUR".into()),
+        fixed_currency: None,
         columns: Columns {
             booking_date_idx: 0,
             description_idx: 1,

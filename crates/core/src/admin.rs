@@ -289,19 +289,6 @@ pub fn validate_country_code(input: &str) -> Result<Option<String>, &'static str
     }
 }
 
-/// Currency: 3 letters, upper-cased; empty means EUR.
-pub fn validate_currency(input: &str) -> Result<String, &'static str> {
-    let code = input.trim();
-    if code.is_empty() {
-        return Ok("EUR".to_string());
-    }
-    if code.chars().count() == 3 && code.chars().all(|c| c.is_ascii_alphabetic()) {
-        Ok(code.to_ascii_uppercase())
-    } else {
-        Err("admin.error.currency")
-    }
-}
-
 /// Another account with the same name (case and accents ignored) and the same owners: worth a
 /// warning, not an error.
 pub fn similar_account_exists(
@@ -475,9 +462,6 @@ mod tests {
         assert_eq!(validate_country_code(" fr"), Ok(Some("FR".to_string())));
         assert_eq!(validate_country_code(""), Ok(None));
         assert_eq!(validate_country_code("FRA"), Err("admin.error.country"));
-        assert_eq!(validate_currency(""), Ok("EUR".to_string()));
-        assert_eq!(validate_currency("usd"), Ok("USD".to_string()));
-        assert_eq!(validate_currency("US"), Err("admin.error.currency"));
     }
 
     #[test]

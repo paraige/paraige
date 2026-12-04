@@ -7,7 +7,8 @@ use paraige_core::snapshot::{Snapshot, SnapshotParts};
 
 use crate::{
     Db, accounts, assets, balances, banks, budgets, categories, csv_formats, fetch_status,
-    holidays, imports, loan_payments, loans, owners, prices, rules, settings, trades, txs,
+    fx_rates, holidays, imports, loan_payments, loans, owners, prices, rules, settings, trades,
+    txs,
 };
 
 /// Loads every table into memory, in one read. Logs per-table timings at debug level.
@@ -34,6 +35,7 @@ pub fn load(db: &Db) -> anyhow::Result<Snapshot> {
             csv_formats: timer.time("bank_csv_format", csv_formats::list(conn))?,
             import_batches: timer.time("tx_import_batch", imports::list(conn))?,
             fetch_statuses: timer.time("asset_fetch_status", fetch_status::list(conn))?,
+            fx_rates: timer.time("fx_rate", fx_rates::list_all(conn))?,
             settings: Settings::from_pairs(&timer.time("setting", settings::load_all(conn))?),
         };
         Ok(parts)

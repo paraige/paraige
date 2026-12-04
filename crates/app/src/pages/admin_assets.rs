@@ -72,7 +72,7 @@ impl Render for AdminAssetsPage {
                         })
                         .collect::<Vec<_>>()
                         .join(" · ");
-                    let price = valuation::latest_price_at(&snapshot, asset.id, today);
+                    let price = valuation::latest_quote_at(&snapshot, asset.id, today);
                     let last_price = match price {
                         Some(point) => {
                             let stale =
@@ -86,7 +86,12 @@ impl Render for AdminAssetsPage {
                                         .text_color(if stale { cx.theme().warning } else { muted })
                                         .child(format::date(point.date, locale)),
                                 )
-                                .child(div().child(format::price(point.price, 4, locale)))
+                                .child(div().child(format::price_in(
+                                    point.price,
+                                    4,
+                                    &point.currency,
+                                    locale,
+                                )))
                         }
                         None => h_flex().justify_end().text_color(muted).child("—"),
                     };

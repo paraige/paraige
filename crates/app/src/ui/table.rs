@@ -74,6 +74,19 @@ pub enum Cell {
         value: Money,
         reference: Money,
     },
+    /// An amount in another currency than the reference one ("1 234,56 $").
+    MoneyIn {
+        amount: Money,
+        currency: SharedString,
+    },
+    /// An amount in its own currency and its value in the reference currency (sorted by the
+    /// value): "12 400,00 $ · 11 380,00 €"; `value` None without rate.
+    MoneyConverted {
+        native: Money,
+        currency: SharedString,
+        value: Option<Money>,
+        signed: bool,
+    },
     Percent(Option<f64>),
     /// "12 000 € → 15 000 €", the final value colored against the initial one. Sorted by the
     /// final value.
@@ -336,6 +349,13 @@ impl TableDelegate for SimpleTable {
             Cell::Money(money) | Cell::MoneyColored(money) | Cell::MoneyVs { value: money, .. } => {
                 money.plain_string()
             }
+            Cell::MoneyConverted {
+                native, currency, ..
+            }
+            | Cell::MoneyIn {
+                amount: native,
+                currency,
+            } => format!("{} {currency}", native.plain_string()),
             Cell::Evolution { first, last } => {
                 format!("{} -> {}", first.plain_string(), last.plain_string())
             }
@@ -359,6 +379,15 @@ fn render_cell(cell: &Cell, cx: &App) -> gpui_kit::AnyElement {
             .child(text.clone())
             .into_any_element(),
         Cell::Money(money) => values::money(cx, *money).into_any_element(),
+        Cell::MoneyIn { amount, currency } => {
+            values::money_in(cx, *amount, currency).into_any_element()
+        }
+        Cell::MoneyConverted {
+            native,
+            currency,
+            value,
+            signed,
+        } => values::money_converted(cx, *native, currency, *value, *signed).into_any_element(),
         Cell::MoneyColored(money) => values::money_colored(cx, *money).into_any_element(),
         Cell::MoneyVs { value, reference } => {
             values::money_vs(cx, *value, *reference).into_any_element()
@@ -441,6 +470,10 @@ fn sort_key(cell: &Cell) -> SortKey {
         Cell::DateAge { date: None, .. } => SortKey::None,
         Cell::Money(money) | Cell::MoneyColored(money) | Cell::MoneyVs { value: money, .. } => {
             SortKey::Number(money.cents() as f64)
+        }
+        Cell::MoneyIn { amount, .. } => SortKey::Number(amount.cents() as f64),
+        Cell::MoneyConverted { value, native, .. } => {
+            SortKey::Number(value.unwrap_or(*native).cents() as f64)
         }
         Cell::Percent(Some(value)) => SortKey::Number(*value),
         Cell::Evolution { last, .. } => SortKey::Number(last.cents() as f64),

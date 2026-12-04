@@ -1,5 +1,7 @@
 //! Rule suggestions: port of the Kotlin `TxRuleSuggester` (written there, never used). Finds
-//! frequent labels, prefixes, suffixes and words among the uncategorized labels.
+//! frequent labels, prefixes, suffixes and words among the uncategorized labels. A pattern cuts
+//! labels between words, and must contain a word that is not noise (`noise_words`): "PAIEMENT
+//! CB" or "CARD PAYMENT" identify nothing.
 
 use std::collections::{HashMap, HashSet};
 
@@ -19,8 +21,10 @@ pub struct SuggestConfig {
     pub max_token_gram: usize,
     /// Labels shown as examples.
     pub example_count: usize,
-    /// CONTAINS: words never used alone to build a pattern.
-    pub contains_stopwords: Vec<String>,
+    /// Words that identify nothing (`History::noise_words`: `STOPWORDS` and the words learned
+    /// from the history). Never used alone in a CONTAINS pattern; a pattern made only of them is
+    /// not suggested.
+    pub noise_words: Vec<String>,
 }
 
 impl Default for SuggestConfig {
@@ -31,7 +35,7 @@ impl Default for SuggestConfig {
             top_k_per_type: 40,
             max_token_gram: 3,
             example_count: 4,
-            contains_stopwords: STOPWORDS.iter().map(|word| word.to_string()).collect(),
+            noise_words: STOPWORDS.iter().map(|word| word.to_string()).collect(),
         }
     }
 }
@@ -77,15 +81,23 @@ pub fn suggest(labels: &[String], config: &SuggestConfig) -> Vec<RuleSuggestion>
         min_support,
     ));
 
-    // PREFIX and SUFFIX: every prefix (suffix) of min_len..=50 characters.
+    // PREFIX and SUFFIX: every prefix (suffix) of min_len..=50 characters ending (starting)
+    // between two words.
     for match_type in [MatchType::Prefix, MatchType::Suffix] {
         let mut counts: HashMap<&str, usize> = HashMap::new();
         for label in labels {
             let limit = label.len().min(50);
             for len in config.min_len..=limit {
                 let part = match match_type {
-                    MatchType::Prefix => label.get(..len),
-                    _ => label.get(label.len() - len..),
+                    MatchType::Prefix => label
+                        .get(..len)
+                        .filter(|_| label[len..].is_empty() || label[len..].starts_with(' ')),
+                    _ => {
+                        let start = label.len() - len;
+                        label
+                            .get(start..)
+                            .filter(|_| start == 0 || label[..start].ends_with(' '))
+                    }
                 };
                 // A pattern starting or ending with a space would change once normalized.
                 if let Some(part) = part.filter(|part| part.trim() == *part) {
@@ -177,6 +189,7 @@ fn top_k(
     let mut candidates: Vec<Candidate> = counts
         .iter()
         .filter(|(pattern, count)| **count >= min_support && pattern.len() >= config.min_len)
+        .filter(|(pattern, _)| !tokens(pattern, config).is_empty())
         .map(|(pattern, count)| Candidate {
             pattern: pattern.to_string(),
             score: score(pattern.len() as f64, *count as f64),
@@ -224,8 +237,9 @@ fn build(
         .collect()
 }
 
-/// CONTAINS words: split on what is not a letter or digit; numbers, dates and words of one
-/// character dropped; digits inside a word removed ("STARBUCKS123" -> "STARBUCKS").
+/// Words that identify a label: split on what is not a letter or digit; numbers, dates, words
+/// of one character and noise words dropped; digits inside a word removed ("STARBUCKS123" ->
+/// "STARBUCKS").
 fn tokens(label: &str, config: &SuggestConfig) -> Vec<String> {
     label
         .split(|c: char| !c.is_alphanumeric())
@@ -241,7 +255,7 @@ fn tokens(label: &str, config: &SuggestConfig) -> Vec<String> {
                 .collect::<String>()
         })
         .filter(|word| word.len() >= 2)
-        .filter(|word| !config.contains_stopwords.iter().any(|stop| stop == word))
+        .filter(|word| !config.noise_words.iter().any(|noise| noise == word))
         .collect()
 }
 
@@ -306,6 +320,51 @@ mod tests {
             two.iter()
                 .any(|s| s.match_type == MatchType::Contains && s.pattern == "AMAZON")
         );
+    }
+
+    /// Labels of a bank abroad: once its payment words are known as noise, the suggestions are
+    /// the shops, cut between words.
+    #[test]
+    fn no_pattern_made_only_of_noise() {
+        let labels = labels(&[
+            "CARD PAYMENT TO TESCO STORES",
+            "CARD PAYMENT TO TESCO STORES",
+            "CARD PAYMENT TO TESCO EXPRESS",
+            "CARD PAYMENT TO PRET A MANGER",
+            "CARD PAYMENT TO PRET A MANGER",
+            "CARD PAYMENT TO PRET A MANGER",
+            "CARD PAYMENT TO BOOTS",
+            "CARD PAYMENT TO SHELL",
+        ]);
+        let mut noise_words = SuggestConfig::default().noise_words;
+        noise_words.extend(["CARD", "PAYMENT", "TO"].map(String::from));
+        let config = SuggestConfig {
+            noise_words,
+            ..SuggestConfig::default()
+        };
+        let suggestions = suggest(&labels, &config);
+        let patterns: Vec<_> = suggestions
+            .iter()
+            .map(|s| (s.match_type, s.pattern.as_str()))
+            .collect();
+        assert!(patterns.contains(&(MatchType::Prefix, "CARD PAYMENT TO TESCO")));
+        // The three Pret labels: one suggestion (the best of those covering the same labels).
+        assert!(
+            suggestions
+                .iter()
+                .any(|s| s.label_indices == [3, 4, 5] && s.pattern.contains("PRET"))
+        );
+        for (_, pattern) in &patterns {
+            assert!(!tokens(pattern, &config).is_empty(), "{pattern}");
+            // Never a piece of a word ("CARD PAYMENT TO T", "ANGER").
+            assert!(labels.iter().any(|label| {
+                label
+                    .split(' ')
+                    .collect::<Vec<_>>()
+                    .windows(pattern.split(' ').count())
+                    .any(|words| words.join(" ") == *pattern)
+            }));
+        }
     }
 
     #[test]

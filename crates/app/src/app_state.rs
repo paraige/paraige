@@ -69,6 +69,7 @@ impl Notice {
 pub fn init(db: Db, settings: Settings, cx: &mut App) {
     apply_theme(settings.theme, cx);
     apply_locale(settings.locale);
+    paraige_core::format::set_reference_currency(&settings.reference_currency);
     cx.set_global(AppData {
         db: Arc::new(db),
         snapshot: Arc::new(Snapshot::empty()),
@@ -174,8 +175,8 @@ pub fn run_write_then<T: Send + 'static>(
     });
 }
 
-/// Changes the preferences: applied immediately, then saved in the background (no reload,
-/// the snapshot does not depend on them).
+/// Changes the preferences: applied immediately, then saved in the background. No reload,
+/// except for the reference currency (every value of the snapshot is converted to it).
 pub fn save_settings(new_settings: Settings, cx: &mut App) {
     let previous = std::mem::replace(
         &mut cx.global_mut::<AppData>().settings,
@@ -189,12 +190,20 @@ pub fn save_settings(new_settings: Settings, cx: &mut App) {
         crate::set_app_menus(cx);
         cx.refresh_windows();
     }
+    let currency_changed = previous.reference_currency != new_settings.reference_currency;
+    if currency_changed {
+        paraige_core::format::set_reference_currency(&new_settings.reference_currency);
+    }
     let label = crate::i18n::tr("settings.save_failed");
     spawn_write(
         cx,
         label,
         move |db| db.write(|conn| paraige_store::settings::save(conn, &new_settings)),
-        |(), _| {},
+        move |(), cx| {
+            if currency_changed {
+                reload_snapshot(cx);
+            }
+        },
     );
 }
 

@@ -96,7 +96,7 @@ impl Render for AdminLoansPage {
                     muted_text(cx, borrowers(loan, cx)),
                     muted_text(cx, lender),
                     muted_text(cx, account),
-                    values::money(cx, loan.principal).into_any_element(),
+                    values::money_in(cx, loan.principal, &loan.currency).into_any_element(),
                     div()
                         .child(format::percent(
                             decimal::to_f64(loan.annual_rate * Decimal::ONE_HUNDRED),
@@ -191,6 +191,11 @@ impl AdminLoanDetailPage {
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let snapshot = app_state::data(cx).snapshot.clone();
         let locale = locale(cx);
+        let currency: SharedString = snapshot
+            .loans
+            .iter()
+            .find(|loan| loan.id == self.id)
+            .map_or_else(|| "EUR".into(), |loan| loan.currency.clone().into());
         let mut payments: Vec<LoanPayment> = snapshot.payments_of(self.id).to_vec();
         payments.sort_by_key(|payment| std::cmp::Reverse((payment.date, payment.id)));
         self.payment_ids = payments.iter().map(|payment| payment.id).collect();
@@ -207,7 +212,10 @@ impl AdminLoanDetailPage {
                 });
                 vec![
                     Cell::Date(payment.date),
-                    Cell::Money(payment.amount),
+                    Cell::MoneyIn {
+                        amount: payment.amount,
+                        currency: currency.clone(),
+                    },
                     Cell::Muted(tx.unwrap_or_else(|| "—".into()).into()),
                     Cell::Muted(payment.note.clone().unwrap_or_default().into()),
                 ]
@@ -301,7 +309,7 @@ impl AdminLoanDetailPage {
                 .child(cell("loans.linked_account", account))
                 .child(cell(
                     "loans.principal",
-                    format::money(loan.principal, locale),
+                    format::money_in(loan.principal, &loan.currency, locale),
                 ))
                 .child(cell(
                     "loans.rate",
@@ -319,7 +327,7 @@ impl AdminLoanDetailPage {
                 .child(cell("loans.end", format::date(detail.end_date, locale)))
                 .child(cell(
                     "loans.monthly_payment",
-                    format::money(detail.monthly_payment, locale),
+                    format::money_in(detail.monthly_payment, &loan.currency, locale),
                 )),
         )
     }
@@ -359,18 +367,18 @@ impl AdminLoanDetailPage {
             .child(format!(
                 "{} {}",
                 tr("loans.payments.total_recorded"),
-                format::money(summary.total_recorded, locale)
+                format::money_in(summary.total_recorded, &loan.currency, locale)
             ))
             .child(format!(
                 "{} {}",
                 tr("loans.payments.expected"),
-                format::money(summary.expected_to_date, locale)
+                format::money_in(summary.expected_to_date, &loan.currency, locale)
             ))
             .child(
                 h_flex()
                     .gap_1()
                     .child(tr("loans.payments.difference"))
-                    .child(difference_text(cx, summary.difference)),
+                    .child(difference_text(cx, summary.difference, &loan.currency)),
             );
         let mut body = v_flex().gap_3().child(
             h_flex()

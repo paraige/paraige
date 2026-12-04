@@ -424,7 +424,7 @@ pub struct AccountForm {
     name: Entity<InputState>,
     account_type: ChoiceSelect,
     iban: Entity<InputState>,
-    currency: Entity<InputState>,
+    currency: ChoiceSelect,
     rate: Entity<InputState>,
     opened_on: Entity<DatePickerState>,
     closed_on: Entity<DatePickerState>,
@@ -439,7 +439,6 @@ struct AccountErrors {
     bank: Option<SharedString>,
     name: Option<SharedString>,
     account_type: Option<SharedString>,
-    currency: Option<SharedString>,
     rate: Option<SharedString>,
     dates: Option<SharedString>,
 }
@@ -503,9 +502,8 @@ impl AccountForm {
             window,
             cx,
         );
-        let currency = text_input(
+        let currency = forms::currency_select(
             existing.as_ref().map_or("EUR", |account| &account.currency),
-            "EUR",
             window,
             cx,
         );
@@ -530,6 +528,7 @@ impl AccountForm {
             let subscriptions = vec![
                 cx.observe(&bank, |_, _, cx| cx.notify()),
                 cx.observe(&owners, |_, _, cx| cx.notify()),
+                cx.observe(&currency, |_, _, cx| cx.notify()),
                 cx.subscribe(&name, |_, _, _: &InputEvent, cx| cx.notify()),
                 cx.subscribe(&iban, |_, _, _: &InputEvent, cx| cx.notify()),
             ];
@@ -595,8 +594,7 @@ impl AccountForm {
             errors.account_type = Some(tr("admin.error.required"));
         }
         let iban = admin::normalize_iban(&self.iban.read(cx).value());
-        let currency = admin::validate_currency(&self.currency.read(cx).value())
-            .map_err(|key| errors.currency = Some(tr(key)));
+        let currency = forms::selected_currency(&self.currency, cx);
         let rate_text = self.rate.read(cx).value();
         let rate = if rate_text.trim().is_empty() {
             Ok(Decimal::ZERO)
@@ -624,13 +622,12 @@ impl AccountForm {
             || errors.bank.is_some()
             || errors.name.is_some()
             || errors.account_type.is_some()
-            || errors.currency.is_some()
             || errors.rate.is_some()
             || errors.dates.is_some();
         self.errors = errors;
         cx.notify();
-        let (Ok(owners), Ok(currency), Ok(rate), Some(account_type), false) =
-            (owners, currency, rate, account_type, invalid)
+        let (Ok(owners), Ok(rate), Some(account_type), false) =
+            (owners, rate, account_type, invalid)
         else {
             return;
         };
@@ -719,6 +716,17 @@ impl Render for AccountForm {
             iban_field = iban_field.child(note(cx, tr("admin.iban_unusual"), true));
         }
 
+        // Another currency for an account that has amounts already: they are not converted.
+        let currency_changed = self.existing.as_ref().is_some_and(|existing| {
+            forms::selected_currency(&self.currency, cx) != existing.currency
+                && (!snapshot.balances_of(existing.id).is_empty()
+                    || snapshot
+                        .txs
+                        .all()
+                        .iter()
+                        .any(|tx| tx.account_id == existing.id))
+        });
+
         let date_field = |state: &Entity<DatePickerState>| {
             DatePicker::new(state)
                 .cleanable(true)
@@ -756,11 +764,11 @@ impl Render for AccountForm {
                 h_flex()
                     .gap_3()
                     .items_start()
-                    .child(div().w(px(100.)).child(forms::form_row(
+                    .child(div().w(px(150.)).child(forms::form_row(
                         cx,
                         tr("admin.currency"),
-                        Input::new(&self.currency),
-                        errors.currency.as_ref(),
+                        Select::new(&self.currency),
+                        None,
                     )))
                     .child(div().flex_1().child(forms::form_row(
                         cx,
@@ -769,6 +777,7 @@ impl Render for AccountForm {
                         errors.rate.as_ref(),
                     ))),
             )
+            .children(currency_changed.then(|| note(cx, tr("admin.currency_change"), true)))
             .child(
                 h_flex()
                     .gap_3()
@@ -1661,6 +1670,8 @@ pub struct TradeForm {
     date: Entity<DatePickerState>,
     quantity: Entity<InputState>,
     price: Entity<InputState>,
+    /// Of the price and the fees.
+    currency: ChoiceSelect,
     fees: Entity<InputState>,
     errors: TradeErrors,
 }
@@ -1715,6 +1726,11 @@ impl TradeForm {
         let date = date_input(Some(paraige_core::dates::today()), window, cx);
         let quantity = text_input("", "1", window, cx);
         let price = text_input("", "1 234,56", window, cx);
+        let currency = forms::currency_select(
+            &assets_admin::usual_currency(&snapshot, asset_id),
+            window,
+            cx,
+        );
         let fees = text_input("", "0", window, cx);
         let form = cx.new(|_| TradeForm {
             asset_id,
@@ -1723,6 +1739,7 @@ impl TradeForm {
             date,
             quantity,
             price,
+            currency,
             fees,
             errors: TradeErrors::default(),
         });
@@ -1765,7 +1782,7 @@ impl TradeForm {
                     side,
                     quantity,
                     price,
-                    currency: "EUR".to_string(),
+                    currency: forms::selected_currency(&self.currency, cx),
                     fees,
                 };
                 match assets_admin::validate_trade(&snapshot, &trade) {
@@ -1836,6 +1853,12 @@ impl Render for TradeForm {
                         tr("asset.unit_price"),
                         Input::new(&self.price),
                         errors.price.as_ref(),
+                    )))
+                    .child(div().w(px(130.)).child(forms::form_row(
+                        cx,
+                        tr("admin.currency"),
+                        Select::new(&self.currency),
+                        None,
                     )))
                     .child(div().w(px(110.)).child(forms::form_row(
                         cx,

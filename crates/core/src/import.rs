@@ -76,6 +76,27 @@ impl ImportPlan {
         self.candidates.len() - self.new_count()
     }
 
+    /// Currencies of the new rows other than `account_currency`, with how many rows have each
+    /// (sorted by currency). They are kept in their currency and converted like the others, but
+    /// a whole statement in another currency is likely the wrong account: the import screen
+    /// says so.
+    pub fn other_currencies(&self, account_currency: &str) -> Vec<(String, usize)> {
+        let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
+        for candidate in self.candidates.iter().filter(|c| !c.duplicate) {
+            if !candidate
+                .row
+                .currency
+                .eq_ignore_ascii_case(account_currency)
+            {
+                *counts.entry(candidate.row.currency.as_str()).or_default() += 1;
+            }
+        }
+        counts
+            .into_iter()
+            .map(|(currency, count)| (currency.to_string(), count))
+            .collect()
+    }
+
     /// Among the new rows, the probable duplicates.
     pub fn probable_duplicate_count(&self) -> usize {
         self.candidates
@@ -101,15 +122,25 @@ pub fn plan_import(
     // A bank id given twice in the file (a bank's mistake): only the first one keeps it (it is
     // unique per account in the database); the other is compared by its fingerprint.
     let mut seen_ids: HashSet<&str> = HashSet::new();
+    // A row without currency (no column, no default in the format) is in the account's.
+    let account_currency = s
+        .account(account_id)
+        .map_or(crate::fx::EUR, |account| account.currency.as_str());
     let rows: Vec<ParsedRow> = output
         .rows
         .iter()
-        .map(|row| match row.external_id.as_deref() {
-            Some(id) if !seen_ids.insert(id) => ParsedRow {
-                external_id: None,
-                ..row.clone()
-            },
-            _ => row.clone(),
+        .map(|row| {
+            let mut row = match row.external_id.as_deref() {
+                Some(id) if !seen_ids.insert(id) => ParsedRow {
+                    external_id: None,
+                    ..row.clone()
+                },
+                _ => row.clone(),
+            };
+            if row.currency.is_empty() {
+                row.currency = account_currency.to_string();
+            }
+            row
         })
         .collect();
     let rows = &rows;
@@ -356,6 +387,57 @@ mod tests {
 
     fn new_rows(s: &Snapshot, rows: Vec<ParsedRow>) -> usize {
         plan_import(s, 1, &output(rows), BalanceMode::Auto).new_count()
+    }
+
+    #[test]
+    fn rows_without_currency_take_the_account_one() {
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, crate::model::AccountType::Checking)
+            .account_currency(1, "USD")
+            .build();
+        let plan = plan_import(
+            &s,
+            1,
+            &output(vec![ParsedRow {
+                currency: String::new(),
+                ..row(10, -1_000, "Coffee", None)
+            }]),
+            BalanceMode::Auto,
+        );
+        assert_eq!(plan.candidates[0].row.currency, "USD");
+        assert!(plan.other_currencies("USD").is_empty());
+    }
+
+    #[test]
+    fn rows_in_another_currency_than_the_account() {
+        let s = with_a(1, 14, 1);
+        let in_usd = |day, amount| ParsedRow {
+            currency: "USD".to_string(),
+            ..row(day, amount, "Shop", None)
+        };
+        let plan = plan_import(
+            &s,
+            1,
+            &output(vec![
+                row(10, -100, "Bakery", None),
+                in_usd(11, -200),
+                in_usd(12, -300),
+                ParsedRow {
+                    currency: "GBP".to_string(),
+                    ..row(13, -400, "Pub", None)
+                },
+            ]),
+            BalanceMode::Auto,
+        );
+        assert_eq!(
+            plan.other_currencies("EUR"),
+            [("GBP".to_string(), 1), ("USD".to_string(), 2)]
+        );
+        assert_eq!(
+            plan.other_currencies("usd"),
+            [("EUR".to_string(), 1), ("GBP".to_string(), 1)]
+        );
     }
 
     #[test]

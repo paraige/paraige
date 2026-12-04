@@ -1,5 +1,10 @@
 //! What accounts, assets and loans are worth on a date, optionally for one owner (each item
 //! counted for that owner's share, RUST/00-architecture.md §4.1).
+//!
+//! Every value is in the reference currency (`Snapshot::reference_currency`), converted at the
+//! rate of the date valued: a USD balance is worth what those dollars are worth that day. An
+//! item whose rate is unknown on that day counts for zero and is flagged (`rate_missing`); the
+//! alert "missing_fx_rate" says why.
 
 use std::collections::HashMap;
 
@@ -17,11 +22,12 @@ pub fn latest_balance_at(s: &Snapshot, account_id: AccountId, date: Date) -> Opt
     count.checked_sub(1).map(|index| &balances[index])
 }
 
-/// Last EUR price of the asset dated on or before `date`.
-pub fn latest_price_at(s: &Snapshot, asset_id: AssetId, date: Date) -> Option<&PricePoint> {
-    let prices = s.prices_of(asset_id);
-    let count = prices.partition_point(|price| price.date <= date);
-    count.checked_sub(1).map(|index| &prices[index])
+/// Last price of the asset dated on or before `date`, in any currency (see
+/// `Snapshot::quotes_of`).
+pub fn latest_quote_at(s: &Snapshot, asset_id: AssetId, date: Date) -> Option<&PricePoint> {
+    let quotes = s.quotes_of(asset_id);
+    let count = quotes.partition_point(|quote| quote.date <= date);
+    count.checked_sub(1).map(|index| &quotes[index])
 }
 
 /// Quantity held on `date`: purchases minus sales dated on or before it, each counted for the
@@ -44,10 +50,15 @@ pub struct AccountValue {
     pub account_type: AccountType,
     /// Share counted (100 % without owner filter).
     pub share: Share,
-    /// Latest balance × share (zero without any balance).
+    /// Latest balance × share, in the reference currency (zero without any balance, or
+    /// without exchange rate).
     pub value: Money,
+    /// Latest balance × share, in the account's own currency.
+    pub native: Money,
     /// Date of the balance used.
     pub as_of: Option<Date>,
+    /// The account is in another currency and no rate is known on the date: `value` is zero.
+    pub rate_missing: bool,
 }
 
 /// Accounts open on `date` (only those `owner` holds a share of, if given; only `types`, if
@@ -65,12 +76,16 @@ pub fn account_values_at(
         .filter_map(|account| {
             let share = ownership::share_for(&account.owners, owner)?;
             let balance = latest_balance_at(s, account.id, date);
+            let native = balance.map_or(Money::ZERO, |balance| share.apply(balance.amount));
+            let converted = s.convert(native, &account.currency, date);
             Some(AccountValue {
                 account_id: account.id,
                 account_type: account.account_type,
                 share,
-                value: balance.map_or(Money::ZERO, |balance| share.apply(balance.amount)),
+                value: converted.unwrap_or(Money::ZERO),
+                native,
                 as_of: balance.map(|balance| balance.date),
+                rate_missing: converted.is_none(),
             })
         })
         .collect()
@@ -83,10 +98,15 @@ pub struct Position {
     pub asset_type: AssetType,
     /// Quantity held (by the filtered owner: shares applied).
     pub quantity: Decimal,
+    /// Unit price in the reference currency (None without any price, or without rate).
     pub price: Option<Decimal>,
     pub price_date: Option<Date>,
-    /// Quantity × price, rounded to the cent; zero without any price.
+    /// The price as known, when in another currency than the reference one: (price, code).
+    pub native_price: Option<(Decimal, String)>,
+    /// Quantity × price, rounded to the cent; zero without any price or rate.
     pub value: Money,
+    /// The price is in another currency and no rate is known on the date: `value` is zero.
+    pub rate_missing: bool,
 }
 
 /// Non-zero positions on `date`, one per asset (the owner's part only, if given).
@@ -98,17 +118,23 @@ pub fn positions_at(s: &Snapshot, date: Date, owner: Option<OwnerId>) -> Vec<Pos
             if quantity.is_zero() {
                 return None;
             }
-            let price = latest_price_at(s, asset.id, date);
+            let quote = latest_quote_at(s, asset.id, date);
+            // Converted at the rate of the date valued, not of the price's date.
+            let price = quote.and_then(|quote| s.convert_price(quote.price, &quote.currency, date));
             let value = price.map_or(Money::ZERO, |price| {
-                Money::try_from_decimal(quantity * price.price).unwrap_or(Money::ZERO)
+                Money::try_from_decimal(quantity * price).unwrap_or(Money::ZERO)
             });
             Some(Position {
                 asset_id: asset.id,
                 asset_type: asset.asset_type,
                 quantity,
-                price: price.map(|price| price.price),
-                price_date: price.map(|price| price.date),
+                price,
+                price_date: quote.map(|quote| quote.date),
+                native_price: quote
+                    .filter(|quote| quote.currency != s.reference_currency())
+                    .map(|quote| (quote.price, quote.currency.clone())),
                 value,
+                rate_missing: quote.is_some() && price.is_none(),
             })
         })
         .collect()
@@ -247,7 +273,9 @@ pub fn liquidity_at(s: &Snapshot, date: Date, owner: Option<OwnerId>) -> Liquidi
     liquidity
 }
 
-/// Remaining principal of each loan on `date` (× the owner's share), loans not owed omitted.
+/// Remaining principal of each loan on `date` (× the owner's share), in the reference
+/// currency; loans not owed omitted, and loans whose rate is unknown on the date too (alert
+/// "missing_fx_rate").
 pub fn loan_debts_at(
     s: &Snapshot,
     date: Date,
@@ -258,6 +286,7 @@ pub fn loan_debts_at(
         .filter_map(|loan| {
             let share = ownership::share_for(&loan.owners, owner)?;
             let remaining = share.apply(loans::remaining_at(loan, date));
+            let remaining = s.convert(remaining, &loan.currency, date)?;
             (!remaining.is_zero()).then_some((loan.id, remaining))
         })
         .collect()
@@ -470,6 +499,122 @@ mod tests {
             .loan(2, &[(1, 10_000)], 1_200_000, "0", date(2020, 1, 1), 12)
             .build();
         assert!(net_worth_at(&s, day(), None).loan_debts.is_zero());
+    }
+
+    /// A household with 1 000 € and 1 000 $ on two accounts, 10 shares of an ETF bought at
+    /// 100 $ when 1 $ was worth 0.90 €, priced 120 $; 1 $ = 0.80 € in June, 0.85 € in December.
+    fn dollars() -> SnapshotBuilder {
+        SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, AccountType::Checking)
+            .account(2, 1, AccountType::Checking)
+            .account_currency(2, "USD")
+            .balance(1, date(2025, 1, 2), 100_000)
+            .balance(2, date(2025, 1, 2), 100_000)
+            .asset(1, AssetType::Etf, "S&P 500")
+            .trade(1, 1, date(2025, 1, 2), TradeSide::Buy, "10", "100")
+            .last_trade_currency("USD")
+            .price_in(1, date(2025, 6, 1), "120", "USD")
+            .fx_rate("USD", date(2025, 1, 2), "0.9")
+            .fx_rate("USD", date(2025, 6, 13), "0.8")
+            .fx_rate("USD", date(2025, 12, 1), "0.85")
+    }
+
+    #[test]
+    fn foreign_amounts_are_converted_at_the_rate_of_the_date() {
+        let s = dollars().build();
+        // June 15: 1 000 € + 1 000 $ × 0.80 + 10 × 120 $ × 0.80.
+        let june = net_worth_at(&s, day(), None);
+        assert_eq!(june.gross, Money::from_cents(100_000 + 80_000 + 96_000));
+        // December 15: same holdings, the dollar is worth more.
+        let december = net_worth_at(&s, date(2025, 12, 15), None);
+        assert_eq!(
+            december.gross,
+            Money::from_cents(100_000 + 85_000 + 102_000)
+        );
+
+        let usd = account_values_at(&s, day(), None, None)
+            .into_iter()
+            .find(|value| value.account_id == 2)
+            .unwrap();
+        assert_eq!(
+            usd.native,
+            Money::from_cents(100_000),
+            "kept in dollars too"
+        );
+        assert!(!usd.rate_missing);
+        let position = &positions_at(&s, day(), None)[0];
+        assert_eq!(position.price, Some(Decimal::from(96)));
+        assert_eq!(
+            position.native_price,
+            Some((Decimal::from(120), "USD".to_string()))
+        );
+    }
+
+    #[test]
+    fn the_gain_includes_the_currency_move() {
+        let s = dollars().build();
+        // Bought 1 000 $ × 0.90 = 900 €; worth 960 € in June: +60 €, though +20 % in dollars.
+        let (quantity, invested) = crate::analytics::assets::cost_basis(&s, 1, None, day());
+        assert_eq!(quantity, Decimal::from(10));
+        assert_eq!(invested, Money::from_cents(90_000));
+        let view = crate::analytics::assets::assets_view(
+            &s,
+            &Default::default(),
+            crate::chart_data::PeriodRange::default(),
+            day(),
+        );
+        assert_eq!(view.rows[0].gain, Money::from_cents(6_000));
+    }
+
+    #[test]
+    fn the_reference_currency_price_wins_on_the_same_day() {
+        let s = dollars()
+            .price(1, date(2025, 6, 1), "100") // also quoted in euros that day
+            .build();
+        let position = &positions_at(&s, day(), None)[0];
+        assert_eq!(position.price, Some(Decimal::from(100)));
+        assert_eq!(position.native_price, None);
+        // In dollars as reference currency, the dollar price wins and needs no rate.
+        let s = dollars()
+            .price(1, date(2025, 6, 1), "100")
+            .reference_currency("USD")
+            .build();
+        let position = &positions_at(&s, day(), None)[0];
+        assert_eq!(position.price, Some(Decimal::from(120)));
+        // 1 000 € at 0.80 € per dollar: 1 250 $.
+        let euros = account_values_at(&s, day(), None, None)[0].clone();
+        assert_eq!(euros.value, Money::from_cents(125_000));
+    }
+
+    #[test]
+    fn without_rate_an_item_counts_for_zero() {
+        let s = dollars()
+            .account(3, 1, AccountType::Savings)
+            .account_currency(3, "JPY")
+            .balance(3, date(2025, 1, 2), 10_000_000)
+            .loan(1, &[(1, 10_000)], 1_200_000, "0", date(2025, 1, 1), 12)
+            .loan_currency(1, "GBP")
+            .build();
+        let yen = account_values_at(&s, day(), None, None)
+            .into_iter()
+            .find(|value| value.account_id == 3)
+            .unwrap();
+        assert!(yen.rate_missing);
+        assert_eq!(yen.value, Money::ZERO);
+        assert!(loan_debts_at(&s, day(), None).is_empty());
+        let worth = net_worth_at(&s, day(), None);
+        assert_eq!(worth.gross, Money::from_cents(276_000));
+        assert!(worth.loan_debts.is_zero());
+        // Before the first dollar rate, the dollars count for zero too.
+        let early = dollars().balance(2, date(2024, 12, 1), 50_000).build();
+        let values = account_values_at(&early, date(2024, 12, 15), None, None);
+        assert!(values[1].rate_missing);
+        assert!(
+            net_worth_at(&early, date(2024, 12, 15), None)
+                .gross
+                .is_zero()
+        );
     }
 
     #[test]

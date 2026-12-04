@@ -195,7 +195,11 @@ pub fn summarize(s: &Snapshot, ids: &[TxId], owner: Option<OwnerId>) -> TxSummar
     };
     for tx in ids.iter().filter_map(|id| s.txs.get(*id)) {
         let share = s.account_share(tx.account_id, owner).unwrap_or(Share::FULL);
-        let amount = share.apply(tx.amount);
+        // In the reference currency; without rate, left out of the totals (still counted).
+        let Some(amount) = s.tx_amount(tx) else {
+            continue;
+        };
+        let amount = share.apply(amount);
         if amount.is_negative() {
             summary.total_out += amount;
         } else {

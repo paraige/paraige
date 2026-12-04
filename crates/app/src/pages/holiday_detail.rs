@@ -182,7 +182,7 @@ impl HolidayDetailPage {
                         .text_color(cx.theme().muted_foreground)
                         .child(category_text(&snapshot, tx))
                         .into_any_element(),
-                    values::money_colored(cx, tx.amount).into_any_element(),
+                    values::tx_amount(cx, &snapshot, tx).into_any_element(),
                     action.into_any_element(),
                 ])
             })
@@ -191,7 +191,7 @@ impl HolidayDetailPage {
             .effective
             .iter()
             .filter_map(|(id, _)| snapshot.txs.get(*id))
-            .map(|tx| tx.amount)
+            .filter_map(|tx| snapshot.tx_amount(tx))
             .sum();
         let title = rust_i18n::t!("holidays.effective", count = rows.len()).into_owned();
         let body: AnyElement = if rows.is_empty() {
@@ -303,7 +303,7 @@ impl HolidayDetailPage {
                             .truncate()
                             .child(tx.description.clone()),
                     )
-                    .child(values::money(cx, tx.amount))
+                    .child(values::tx_amount(cx, &snapshot, tx))
                     .child(
                         Button::new(ElementId::NamedInteger("restore".into(), tx_id as u64))
                             .label(tr("holidays.restore"))
@@ -368,7 +368,7 @@ impl HolidayDetailPage {
                             .w_32()
                             .flex()
                             .justify_end()
-                            .child(values::money_colored(cx, tx.amount)),
+                            .child(values::tx_amount(cx, &snapshot, tx)),
                     )
                     .child(
                         Button::new(ElementId::NamedInteger(

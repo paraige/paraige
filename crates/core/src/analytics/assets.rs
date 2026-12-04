@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use crate::analytics::valuation;
 use crate::chart_data::PeriodRange;
 use crate::ids::{AssetId, OwnerId};
-use crate::model::{AssetType, Trade, TradeSide};
+use crate::model::{AssetType, TradeSide};
 use crate::ownership;
 use crate::snapshot::Snapshot;
 use crate::{Date, Decimal, Money};
@@ -33,8 +33,11 @@ pub struct HoldingRow {
     pub holders: Vec<OwnerId>,
     /// Asset rows only.
     pub quantity: Option<Decimal>,
+    /// Unit price in the reference currency.
     pub price: Option<Decimal>,
     pub price_date: Option<Date>,
+    /// The price as known, when in another currency: (price, code).
+    pub native_price: Option<(Decimal, String)>,
     pub value: Money,
     /// Cost of what is still held (average-cost method).
     pub invested: Money,
@@ -80,7 +83,7 @@ pub fn assets_view(
         None => {
             let mut by_type: HashMap<AssetType, (Money, Money)> = HashMap::new();
             for position in &positions {
-                let (_, invested) = cost_basis(s.trades_of(position.asset_id), filter.owner, today);
+                let (_, invested) = cost_basis(s, position.asset_id, filter.owner, today);
                 let entry = by_type.entry(position.asset_type).or_default();
                 entry.0 += position.value;
                 entry.1 += invested;
@@ -94,7 +97,7 @@ pub fn assets_view(
                 .iter()
                 .filter(|position| position.asset_type == asset_type)
             {
-                let (_, invested) = cost_basis(s.trades_of(position.asset_id), filter.owner, today);
+                let (_, invested) = cost_basis(s, position.asset_id, filter.owner, today);
                 let mut row = holding(
                     HoldingKey::Asset(position.asset_id),
                     position.value,
@@ -103,6 +106,7 @@ pub fn assets_view(
                 row.quantity = Some(position.quantity);
                 row.price = position.price;
                 row.price_date = position.price_date;
+                row.native_price = position.native_price.clone();
                 if filter.owner.is_none() {
                     row.holders = holders(s, position.asset_id, today);
                 }
@@ -181,6 +185,7 @@ fn holding(key: HoldingKey, value: Money, invested: Money) -> HoldingRow {
         quantity: None,
         price: None,
         price_date: None,
+        native_price: None,
         value,
         invested,
         gain,
@@ -208,8 +213,9 @@ fn add_into(total: &mut Vec<f64>, values: &[f64]) {
 }
 
 /// Value of a position each day from `start` to `end` (inclusive): quantity held that day ×
-/// last EUR price on or before that day; zero before the first price. With an owner filter,
-/// each trade counts for that owner's share only.
+/// last price on or before that day (any currency, converted at the rate of the day); zero
+/// before the first price and on a day without rate. With an owner filter, each trade counts
+/// for that owner's share only.
 ///
 /// Fast: dates of trades and prices become day numbers once, and the value is recomputed only
 /// when the quantity or the price changes (500 positions × 20 years in a few milliseconds).
@@ -235,17 +241,32 @@ pub fn position_daily_values(
             ))
         })
         .collect();
-    let prices: Vec<(i64, Decimal)> = s
-        .prices_of(asset_id)
+    let prices: Vec<(i64, Decimal, &str)> = s
+        .quotes_of(asset_id)
         .iter()
         .filter(|price| price.date <= end)
-        .map(|price| (day_number(start, price.date), price.price))
+        .map(|price| {
+            (
+                day_number(start, price.date),
+                price.price,
+                price.currency.as_str(),
+            )
+        })
         .collect();
+    // Rate of each day, per currency of the prices (none for the reference currency).
+    let mut rates: HashMap<&str, Vec<Option<Decimal>>> = HashMap::new();
+    for (_, _, currency) in &prices {
+        if !rates.contains_key(currency)
+            && let Some(daily) = s.daily_rates(currency, start, end)
+        {
+            rates.insert(currency, daily);
+        }
+    }
 
     let mut values = vec![0.0; day_count as usize];
     let (mut next_trade, mut next_price) = (0, 0);
     let mut quantity = Decimal::ZERO;
-    let mut price: Option<Decimal> = None;
+    let mut price: Option<(Decimal, &str)> = None;
     let mut value = 0.0;
     for (day, slot) in values.iter_mut().enumerate() {
         let day = day as i64;
@@ -256,12 +277,20 @@ pub fn position_daily_values(
             changed = true;
         }
         while next_price < prices.len() && prices[next_price].0 <= day {
-            price = Some(prices[next_price].1);
+            price = Some((prices[next_price].1, prices[next_price].2));
             next_price += 1;
             changed = true;
         }
-        if changed {
-            value = price.map_or(0.0, |price| decimal_to_f64(quantity * price));
+        // A foreign price moves with the rate every day.
+        let foreign = price.and_then(|(_, currency)| rates.get(currency));
+        if changed || foreign.is_some() {
+            value = match (price, foreign) {
+                (None, _) => 0.0,
+                (Some((price, _)), None) => decimal_to_f64(quantity * price),
+                (Some((price, _)), Some(daily)) => {
+                    daily[day as usize].map_or(0.0, |rate| decimal_to_f64(quantity * price * rate))
+                }
+            };
         }
         *slot = value;
     }
@@ -287,17 +316,33 @@ fn days_between(start: Date, end: Date) -> Option<i64> {
 /// - sale: cost −= cost × q / quantity before; quantity −= q.
 ///
 /// With an owner filter, quantities and fees of each trade are × that owner's share.
-pub fn cost_basis(trades: &[Trade], owner: Option<OwnerId>, date: Date) -> (Decimal, Money) {
+///
+/// The cost is in the reference currency: each purchase converted at the rate of its own day
+/// (so the gain includes the currency's move since). A purchase without rate adds nothing to
+/// the cost (alert "missing_fx_rate").
+pub fn cost_basis(
+    s: &Snapshot,
+    asset_id: AssetId,
+    owner: Option<OwnerId>,
+    date: Date,
+) -> (Decimal, Money) {
     let mut quantity = Decimal::ZERO;
     let mut cost = Decimal::ZERO;
-    for trade in trades.iter().take_while(|trade| trade.date <= date) {
+    for trade in s
+        .trades_of(asset_id)
+        .iter()
+        .take_while(|trade| trade.date <= date)
+    {
         let Some(share) = ownership::share_for(&trade.owners, owner) else {
             continue;
         };
         let traded = share.apply_decimal(trade.quantity);
         match trade.side {
             TradeSide::Buy => {
-                cost += traded * trade.price + share.apply_decimal(trade.fees.to_decimal());
+                let paid = traded * trade.price + share.apply_decimal(trade.fees.to_decimal());
+                if let Some(rate) = s.fx_rate(&trade.currency, s.reference_currency(), trade.date) {
+                    cost += paid * rate;
+                }
                 quantity += traded;
             }
             TradeSide::Sell => {
@@ -357,6 +402,20 @@ mod tests {
     }
 
     #[test]
+    fn daily_value_of_a_dollar_price_follows_the_rate() {
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .asset(1, AssetType::Etf, "S&P 500")
+            .price_in(1, date(2025, 3, 1), "10", "USD")
+            .trade(1, 1, date(2025, 3, 1), TradeSide::Buy, "5", "10")
+            .fx_rate("USD", date(2025, 3, 2), "0.9")
+            .fx_rate("USD", date(2025, 3, 4), "0.8")
+            .build();
+        let values = position_daily_values(&s, None, 1, date(2025, 3, 1), date(2025, 3, 4));
+        assert_eq!(values, [0.0, 45.0, 45.0, 40.0], "no rate on March 1st");
+    }
+
+    #[test]
     fn average_cost_method() {
         let s = SnapshotBuilder::new()
             .owner(1, "Alex")
@@ -365,13 +424,12 @@ mod tests {
             .trade(1, 1, date(2025, 2, 1), TradeSide::Buy, "10", "120")
             .trade(1, 1, date(2025, 3, 1), TradeSide::Sell, "5", "130")
             .build();
-        let trades = s.trades_of(1);
         assert_eq!(
-            cost_basis(trades, None, date(2025, 2, 15)),
+            cost_basis(&s, 1, None, date(2025, 2, 15)),
             (dec("20"), Money::from_cents(220_100))
         );
         assert_eq!(
-            cost_basis(trades, None, date(2025, 3, 15)),
+            cost_basis(&s, 1, None, date(2025, 3, 15)),
             (dec("15"), Money::from_cents(165_075))
         );
     }

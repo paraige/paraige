@@ -549,7 +549,7 @@ pub fn guess_format(text: &str, id: &str, bank: &str) -> Guess {
         id: id.to_string(),
         bank: bank.to_string(),
         csv,
-        fixed_currency: Some("EUR".to_string()),
+        fixed_currency: None,
         columns: Columns {
             booking_date_idx: 0,
             description_idx: 1,

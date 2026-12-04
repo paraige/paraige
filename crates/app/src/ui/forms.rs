@@ -178,6 +178,46 @@ pub fn category_filter_choices(s: &Snapshot) -> Vec<Choice> {
 
 pub type ChoiceSelect = Entity<SelectState<Vec<Choice>>>;
 
+/// A currency code as the value of a choice (its three letters packed).
+fn currency_value(code: &str) -> i64 {
+    code.bytes()
+        .fold(0, |value, byte| value << 8 | i64::from(byte))
+}
+
+fn currency_of_value(value: i64) -> String {
+    [(value >> 16) as u8, (value >> 8) as u8, value as u8]
+        .iter()
+        .map(|byte| *byte as char)
+        .collect()
+}
+
+/// The currencies of `fx::CURRENCIES` ("USD · $", "CHF"), with `selected` chosen; a currency out
+/// of the list (an older record) is added, so that it stays as it is.
+pub fn currency_select(selected: &str, window: &mut Window, cx: &mut App) -> ChoiceSelect {
+    let mut codes: Vec<&str> = paraige_core::fx::CURRENCIES.to_vec();
+    if !codes.contains(&selected) && selected.len() == 3 {
+        codes.push(selected);
+    }
+    let choices = codes
+        .into_iter()
+        .map(|code| {
+            let label = match format::currency_symbol(code) {
+                Some(symbol) => format!("{code} · {symbol}"),
+                None => code.to_string(),
+            };
+            Choice::new(label, Some(currency_value(code)))
+        })
+        .collect();
+    choice_select(choices, Some(Some(currency_value(selected))), window, cx)
+}
+
+/// The chosen currency (the euro when none is).
+pub fn selected_currency(select: &ChoiceSelect, cx: &App) -> String {
+    selected_value(select, cx)
+        .flatten()
+        .map_or_else(|| paraige_core::fx::EUR.to_string(), currency_of_value)
+}
+
 /// A select over `choices`, with `selected` chosen (if present). Draw it with
 /// `Select::new(&state)`.
 pub fn choice_select(

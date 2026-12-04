@@ -401,7 +401,13 @@ fn csv_guessed_formats_read_the_fixtures() {
         let guess = guess_format(std::str::from_utf8(&bytes).unwrap(), "TEST_V1", "Test");
         let guessed = CompiledFormat::new(guess.format).unwrap();
         let expected = parse_bytes(&bytes, &load_format(format_name));
-        let actual = parse_bytes(&bytes, &guessed);
+        let mut actual = parse_bytes(&bytes, &guessed);
+        // A guessed format leaves the currency to the account's (given at import); the
+        // bundled ones say EUR.
+        for row in &mut actual.rows {
+            assert_eq!(row.currency, "");
+            row.currency = "EUR".into();
+        }
         assert_eq!(actual.rows, expected.rows, "{fixture}");
         assert!(!actual.rows.is_empty());
     }

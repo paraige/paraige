@@ -175,9 +175,9 @@ pub struct LoansOverview {
     pub active: Vec<LoanId>,
     /// Every installment is due.
     pub ended: Vec<LoanId>,
-    /// Σ principal still owed × the owner's share.
+    /// Σ principal still owed × the owner's share, in the reference currency.
     pub total_remaining: Money,
-    /// Σ installments × share of the running loans.
+    /// Σ installments × share of the running loans, in the reference currency.
     pub total_monthly: Money,
     pub last_end_date: Option<Date>,
 }
@@ -194,8 +194,13 @@ pub fn loans_overview(s: &Snapshot, owner: Option<OwnerId>, today: Date) -> Loan
             overview.ended.push(loan.id);
             continue;
         }
-        overview.total_remaining += share.apply(remaining_at(loan, today));
-        overview.total_monthly += share.apply(monthly_payment_of(loan));
+        // Totals in the reference currency (a loan without rate adds nothing: alert).
+        let convert = |amount: Money| {
+            s.convert(amount, &loan.currency, today)
+                .unwrap_or(Money::ZERO)
+        };
+        overview.total_remaining += convert(share.apply(remaining_at(loan, today)));
+        overview.total_monthly += convert(share.apply(monthly_payment_of(loan)));
         overview.last_end_date = overview.last_end_date.max(Some(end_date(loan)));
         active.push(loan);
     }

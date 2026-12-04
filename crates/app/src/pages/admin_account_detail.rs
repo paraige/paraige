@@ -107,6 +107,9 @@ impl AdminAccountDetailPage {
         let snapshot = app_state::data(cx).snapshot.clone();
         let mut points: Vec<BalancePoint> = snapshot.balances_of(self.id).to_vec();
         points.reverse(); // most recent first
+        let currency = snapshot
+            .account(self.id)
+            .map_or_else(|| "EUR".to_string(), |account| account.currency.clone());
         self.history_dates = points.iter().map(|point| point.date).collect();
         let rows: Vec<Vec<Cell>> = points
             .iter()
@@ -121,7 +124,12 @@ impl AdminAccountDetailPage {
                 });
                 vec![
                     Cell::Date(point.date),
-                    Cell::Money(point.amount),
+                    Cell::MoneyConverted {
+                        native: point.amount,
+                        currency: currency.clone().into(),
+                        value: snapshot.convert(point.amount, &currency, point.date),
+                        signed: false,
+                    },
                     Cell::Muted(tr(point.source.i18n_key())),
                     Cell::Muted(batch.unwrap_or_default().into()),
                 ]
@@ -366,7 +374,13 @@ impl AdminAccountDetailPage {
                 match last {
                     Some(point) => h_flex()
                         .gap_2()
-                        .child(values::money(cx, point.amount))
+                        .child(values::money_converted(
+                            cx,
+                            point.amount,
+                            &account.currency,
+                            snapshot.convert(point.amount, &account.currency, today),
+                            false,
+                        ))
                         .child(
                             div()
                                 .text_xs()

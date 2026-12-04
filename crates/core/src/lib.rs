@@ -14,6 +14,7 @@ pub mod dates;
 pub mod decimal;
 pub mod fingerprint;
 pub mod format;
+pub mod fx;
 pub mod ids;
 pub mod import;
 pub mod model;
@@ -25,6 +26,7 @@ pub mod snapshot;
 pub mod statement;
 pub mod test_support;
 pub mod text;
+pub mod version;
 
 // Types used almost everywhere, re-exported for shorter imports: `use paraige_core::Money;`.
 pub use dates::{Date, YearMonth};

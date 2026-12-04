@@ -72,7 +72,7 @@ pub fn category_month_spend(
         .filter(|tx| tx.category_id == Some(category_id))
         .filter_map(|tx| {
             let share: Share = s.account_share(tx.account_id, owner)?;
-            Some(share.apply(tx.amount))
+            Some(share.apply(s.tx_amount(tx)?))
         })
         .sum();
     if total.is_negative() {
@@ -156,9 +156,11 @@ pub fn budget_summaries(
         {
             continue;
         }
-        if let Some(share) = s.account_share(tx.account_id, owner) {
+        if let Some(share) = s.account_share(tx.account_id, owner)
+            && let Some(amount) = s.tx_amount(tx)
+        {
             *net.entry((category_id, YearMonth::of(tx.booking_date)))
-                .or_default() += share.apply(tx.amount);
+                .or_default() += share.apply(amount);
         }
     }
 

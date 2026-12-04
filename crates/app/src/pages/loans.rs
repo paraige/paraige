@@ -173,8 +173,10 @@ impl Render for LoansPage {
                     text(loan.name.clone()),
                     text(borrowers(loan, cx)),
                     text(lender),
-                    values::money(cx, share.apply(detail.monthly_payment)).into_any_element(),
-                    values::money(cx, share.apply(detail.remaining)).into_any_element(),
+                    values::money_in(cx, share.apply(detail.monthly_payment), &loan.currency)
+                        .into_any_element(),
+                    values::money_in(cx, share.apply(detail.remaining), &loan.currency)
+                        .into_any_element(),
                     progress_bar(cx, detail.paid_months, loan.term_months, 90.).into_any_element(),
                     text(format::date(detail.end_date, locale)),
                     text(last_payment),
@@ -244,6 +246,7 @@ impl LoanDetailPage {
             return;
         };
         let detail = loans::loan_detail(&snapshot, loan, dates::today());
+        let currency: SharedString = loan.currency.clone().into();
         let paid_label = tr("loans.paid");
         let current_label = tr("loans.current");
         let rows: Vec<Vec<Cell>> = detail
@@ -272,10 +275,22 @@ impl LoanDetailPage {
                 vec![
                     number,
                     Cell::Date(row.date),
-                    Cell::Money(row.payment),
-                    Cell::Money(row.principal),
-                    Cell::Money(row.interest),
-                    Cell::Money(row.remaining),
+                    Cell::MoneyIn {
+                        amount: row.payment,
+                        currency: currency.clone(),
+                    },
+                    Cell::MoneyIn {
+                        amount: row.principal,
+                        currency: currency.clone(),
+                    },
+                    Cell::MoneyIn {
+                        amount: row.interest,
+                        currency: currency.clone(),
+                    },
+                    Cell::MoneyIn {
+                        amount: row.remaining,
+                        currency: currency.clone(),
+                    },
                     paid,
                 ]
             })
@@ -349,7 +364,7 @@ impl LoanDetailPage {
                 .child(cell("loans.linked_account", account))
                 .child(cell(
                     "loans.principal",
-                    text(format::money(loan.principal, locale)),
+                    text(format::money_in(loan.principal, &loan.currency, locale)),
                 ))
                 .child(cell(
                     "loans.rate",
@@ -379,7 +394,11 @@ impl LoanDetailPage {
                 ))
                 .child(cell(
                     "loans.monthly_payment",
-                    text(format::money(detail.monthly_payment, locale)),
+                    text(format::money_in(
+                        detail.monthly_payment,
+                        &loan.currency,
+                        locale,
+                    )),
                 ))
                 .child(cell(
                     "loans.start",
@@ -403,7 +422,11 @@ impl LoanDetailPage {
                         .text_color(cx.theme().muted_foreground)
                         .child(tr(label).to_uppercase()),
                 )
-                .child(div().text_lg().child(format::money(value, locale)))
+                .child(
+                    div()
+                        .text_lg()
+                        .child(format::money_in(value, &loan.currency, locale)),
+                )
         };
         layout::card(
             cx,
@@ -435,7 +458,7 @@ impl LoanDetailPage {
     }
 
     /// Remaining principal after each installment.
-    fn render_chart(&self, detail: &LoanDetail, cx: &App) -> Div {
+    fn render_chart(&self, loan: &Loan, detail: &LoanDetail, cx: &App) -> Div {
         let dates_list: Vec<Date> = detail.schedule.iter().map(|row| row.date).collect();
         let values_list: Vec<f64> = detail
             .schedule
@@ -459,7 +482,7 @@ impl LoanDetailPage {
         };
         let today_text = rust_i18n::t!(
             "loans.remaining_today",
-            amount = format::money(detail.remaining, locale(cx))
+            amount = format::money_in(detail.remaining, &loan.currency, locale(cx))
         )
         .into_owned();
         layout::card(
@@ -482,6 +505,7 @@ impl LoanDetailPage {
         let locale = locale(cx);
         let summary = &detail.payments;
         let id = loan.id;
+        let currency = loan.currency.clone();
         let manage = Button::new("manage-payments")
             .label(tr("loans.payments.manage"))
             .ghost()
@@ -496,7 +520,7 @@ impl LoanDetailPage {
                 h_flex()
                     .justify_between()
                     .child(format::date(payment.date, locale))
-                    .child(values::money(cx, payment.amount)),
+                    .child(values::money_in(cx, payment.amount, &currency)),
             );
         }
         if last.is_empty() {
@@ -524,18 +548,18 @@ impl LoanDetailPage {
                         .child(format!(
                             "{} {}",
                             tr("loans.payments.total_recorded"),
-                            format::money(summary.total_recorded, locale)
+                            format::money_in(summary.total_recorded, &currency, locale)
                         ))
                         .child(format!(
                             "{} {}",
                             tr("loans.payments.expected"),
-                            format::money(summary.expected_to_date, locale)
+                            format::money_in(summary.expected_to_date, &currency, locale)
                         ))
                         .child(
                             h_flex()
                                 .gap_1()
                                 .child(tr("loans.payments.difference"))
-                                .child(difference_text(cx, summary.difference)),
+                                .child(difference_text(cx, summary.difference, &currency)),
                         ),
                 )
                 .child(list),
@@ -577,7 +601,7 @@ impl Render for LoanDetailPage {
         );
         let details = self.render_details(&loan, &detail, cx);
         let progress = self.render_progress(&loan, &detail, cx);
-        let chart = self.render_chart(&detail, cx);
+        let chart = self.render_chart(&loan, &detail, cx);
         let payments = self.render_payments(&loan, &detail, cx);
         let rows = detail.schedule.len();
         let height = ((rows.min(14) + 1) as f32 * 33. + 8.).max(160.);

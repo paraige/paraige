@@ -1,6 +1,7 @@
 //! The tools offered to the assistant (RUST/29 §3). Each one reads the snapshot through the same
-//! functions as the screens and answers compact JSON: amounts are decimal strings in euros,
-//! dates ISO, months `YYYY-MM`. With "aggregates only", no transaction nor label leaves Paraige.
+//! functions as the screens and answers compact JSON: amounts are decimal strings in the
+//! reference currency (given as `reference_currency` in every answer), unless an item gives its
+//! own `currency`; dates ISO, months `YYYY-MM`. With "aggregates only", no transaction nor label leaves Paraige.
 
 use std::collections::BTreeSet;
 
@@ -194,6 +195,17 @@ pub fn definitions() -> Vec<Value> {
 }
 
 pub fn call(name: &str, args: &Value, cx: &Context) -> Answer {
+    let mut answer = dispatch(name, args, cx)?;
+    if let Some(object) = answer.as_object_mut() {
+        object.insert(
+            "reference_currency".into(),
+            json!(cx.s.reference_currency()),
+        );
+    }
+    Ok(answer)
+}
+
+fn dispatch(name: &str, args: &Value, cx: &Context) -> Answer {
     match name {
         "overview" => overview(args, cx),
         "list_owners" => Ok(list_owners(cx)),
@@ -416,39 +428,45 @@ fn list_owners(cx: &Context) -> Value {
 
 fn list_accounts(args: &Value, cx: &Context) -> Answer {
     let owner = owner_arg(args, cx)?;
-    let rows: Vec<Value> =
-        cx.s.accounts
-            .iter()
-            .filter_map(|account| {
-                let share = ownership::share_for(&account.owners, owner)?;
-                let balance = valuation::latest_balance_at(cx.s, account.id, cx.today);
-                let owners: Vec<Value> = account
-                    .owners
-                    .iter()
-                    .map(|part| {
-                        json!({
-                            "owner": cx.s.owner(part.owner_id).map(|o| o.display_name.clone()),
-                            "share_pct": part.share.percent().to_string(),
-                        })
+    let rows: Vec<Value> = cx
+        .s
+        .accounts
+        .iter()
+        .filter_map(|account| {
+            let share = ownership::share_for(&account.owners, owner)?;
+            let balance = valuation::latest_balance_at(cx.s, account.id, cx.today);
+            let owners: Vec<Value> = account
+                .owners
+                .iter()
+                .map(|part| {
+                    json!({
+                        "owner": cx.s.owner(part.owner_id).map(|o| o.display_name.clone()),
+                        "share_pct": part.share.percent().to_string(),
                     })
-                    .collect();
-                Some(json!({
-                    "id": account.id,
-                    "name": account.name,
-                    "bank": account.bank_id.and_then(|id| cx.s.bank(id)).map(|b| b.name.clone()),
-                    "type": account.account_type.code().to_lowercase(),
-                    "currency": account.currency,
-                    "owners": owners,
-                    "balance": balance.map(|b| euros(share.apply(b.amount))),
-                    "balance_date": balance.map(|b| b.date.to_string()),
-                    "open": account.is_open_at(cx.today),
-                "blocked_until": account
-                    .blocked_until
-                    .filter(|until| *until > cx.today)
-                    .map(|until| until.to_string()),
-                }))
-            })
-            .collect();
+                })
+                .collect();
+            Some(json!({
+                "id": account.id,
+                "name": account.name,
+                "bank": account.bank_id.and_then(|id| cx.s.bank(id)).map(|b| b.name.clone()),
+                "type": account.account_type.code().to_lowercase(),
+                "currency": account.currency,
+                "owners": owners,
+                // In the account's currency, then converted.
+                "balance": balance.map(|b| euros(share.apply(b.amount))),
+                "balance_converted": balance
+                    .filter(|_| account.currency != cx.s.reference_currency())
+                    .and_then(|b| cx.s.convert(share.apply(b.amount), &account.currency, cx.today))
+                    .map(euros),
+                "balance_date": balance.map(|b| b.date.to_string()),
+                "open": account.is_open_at(cx.today),
+            "blocked_until": account
+                .blocked_until
+                .filter(|until| *until > cx.today)
+                .map(|until| until.to_string()),
+            }))
+        })
+        .collect();
     Ok(json!({ "owner": owner_name(cx, owner), "accounts": rows }))
 }
 
@@ -700,6 +718,10 @@ fn search_transactions(args: &Value, cx: &Context) -> Answer {
                 "date": tx.booking_date.to_string(),
                 "label": tx.description,
                 "amount": euros(tx.amount),
+                "currency": tx.currency,
+                "amount_converted": (tx.currency != cx.s.reference_currency())
+                    .then(|| cx.s.tx_amount(tx).map(euros))
+                    .flatten(),
                 "account": cx.s.account(tx.account_id).map(|a| a.name.clone()),
                 "category": category_name(cx, tx.category_id),
             })
@@ -794,6 +816,7 @@ fn account_history(args: &Value, cx: &Context) -> Answer {
     }
     Ok(json!({
         "account": cx.s.account(account).map(|a| a.name.clone()),
+        "currency": cx.s.account(account).map(|a| a.currency.clone()),
         "points": points,
     }))
 }
@@ -806,12 +829,15 @@ fn assets_tool(args: &Value, cx: &Context) -> Answer {
         .filter(|p| wanted.as_deref().is_none_or(|t| p.asset_type.code() == t))
         .filter_map(|position| {
             let asset = cx.s.asset(position.asset_id)?;
-            let (_, invested) = assets::cost_basis(cx.s.trades_of(asset.id), owner, cx.today);
+            let (_, invested) = assets::cost_basis(cx.s, asset.id, owner, cx.today);
             Some(json!({
                 "name": asset.label,
                 "type": position.asset_type.code().to_lowercase(),
                 "quantity": position.quantity.normalize().to_string(),
                 "price": position.price.map(|p| p.round_dp(2).to_string()),
+                "native_price": position.native_price.as_ref().map(|(p, currency)| {
+                    json!({ "price": p.normalize().to_string(), "currency": currency })
+                }),
                 "price_date": position.price_date.map(|d| d.to_string()),
                 "value": euros(position.value),
                 "invested": euros(invested),
@@ -840,6 +866,10 @@ fn loans_tool(args: &Value, cx: &Context) -> Answer {
             let detail = loans::loan_detail(cx.s, loan, cx.today);
             Some(json!({
                 "name": loan.name,
+                "currency": loan.currency,
+                "principal_still_owed_converted": (loan.currency != cx.s.reference_currency())
+                    .then(|| cx.s.convert(share.apply(detail.remaining), &loan.currency, cx.today).map(euros))
+                    .flatten(),
                 "principal": euros(share.apply(loan.principal)),
                 "annual_rate_pct": (loan.annual_rate * paraige_core::Decimal::ONE_HUNDRED).normalize().to_string(),
                 "start": loan.start_date.to_string(),
@@ -907,8 +937,9 @@ fn alerts_tool(cx: &Context) -> Value {
     let context = AlertContext {
         today: cx.today,
         settings: cx.settings,
-        // The import folder is not scanned here.
+        // The import folder is not scanned here, nor GitHub asked for a newer version.
         files_to_import: 0,
+        latest_version: None,
     };
     let asset = |id| cx.s.asset(id).map_or_else(String::new, |a| a.label.clone());
     let account = |id| {
@@ -920,7 +951,7 @@ fn alerts_tool(cx: &Context) -> Value {
         .map(|alert| {
             let message = match &alert.kind {
                 AlertKind::MissingPriceThisYear { asset_id, year } => {
-                    format!("{} has no price in euros in {year}", asset(*asset_id))
+                    format!("{} has no price in {year}", asset(*asset_id))
                 }
                 AlertKind::StalePrice {
                     asset_id,
@@ -956,6 +987,13 @@ fn alerts_tool(cx: &Context) -> Value {
                 AlertKind::NewFilesToImport { count } => {
                     format!("{count} statements wait in the import folder")
                 }
+                AlertKind::UpdateAvailable { version } => {
+                    format!("Paraige {version} is available")
+                }
+                AlertKind::MissingFxRate { currency, since } => format!(
+                    "No exchange rate for {currency} since {since}: amounts in {currency} count \
+                     for zero"
+                ),
             };
             json!({
                 "severity": format!("{:?}", alert.severity).to_lowercase(),

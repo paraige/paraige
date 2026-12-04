@@ -20,8 +20,9 @@ pub struct AlertsState {
     pub dismissed: Vec<Alert>,
     /// CSV files of the import folder not imported yet (last scan).
     pub files_to_import: usize,
-    /// What the alerts were computed from: (snapshot version, settings, files, day).
-    computed_for: Option<(u64, Settings, usize, Date)>,
+    /// What the alerts were computed from: (snapshot version, settings, files, day, latest
+    /// published version).
+    computed_for: Option<(u64, Settings, usize, Date, Option<String>)>,
 }
 
 impl Global for AlertsState {}
@@ -40,8 +41,8 @@ pub fn state(cx: &App) -> &AlertsState {
     cx.global::<AlertsState>()
 }
 
-/// Computes the alerts again if the data, the settings, the files or the day changed
-/// (well under a millisecond).
+/// Computes the alerts again if the data, the settings, the files, the day or the latest
+/// published version changed (well under a millisecond).
 pub fn refresh(cx: &mut App) {
     let data = app_state::data(cx);
     let key = (
@@ -49,6 +50,7 @@ pub fn refresh(cx: &mut App) {
         data.settings.clone(),
         state(cx).files_to_import,
         dates::today(),
+        crate::update_check::latest_version(cx),
     );
     if state(cx).computed_for.as_ref() == Some(&key) {
         return;
@@ -58,6 +60,7 @@ pub fn refresh(cx: &mut App) {
         today: key.3,
         settings: &key.1,
         files_to_import: key.2,
+        latest_version: key.4.as_deref(),
     };
     let alerts = evaluate(&snapshot, &ctx);
     let ignored = dismissed(&snapshot, &ctx);

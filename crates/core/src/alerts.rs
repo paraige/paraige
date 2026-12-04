@@ -4,7 +4,8 @@
 use crate::analytics::cashflow::cashflow_month;
 use crate::analytics::valuation::{latest_balance_at, quantity_at};
 use crate::dates::add_days;
-use crate::ids::{AccountId, AssetId, CategoryId};
+
+use crate::ids::{AccountId, AssetId, CategoryId, LoanId};
 use crate::model::AccountType;
 use crate::settings::Settings;
 use crate::snapshot::Snapshot;
@@ -16,7 +17,7 @@ pub const UNCATEGORIZED_DAYS: i64 = 90;
 /// What an alert says. The interface writes the message from these values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AlertKind {
-    /// A held asset has no EUR price dated this year.
+    /// A held asset has no price (in any currency) dated this year.
     MissingPriceThisYear { asset_id: AssetId, year: i16 },
     /// A held asset with an automatic source has an old last price.
     StalePrice {
@@ -42,11 +43,16 @@ pub enum AlertKind {
     },
     /// CSV files of the import folder not imported yet.
     NewFilesToImport { count: usize },
+    /// A newer version of Paraige is published.
+    UpdateAvailable { version: String },
+    /// Amounts in `currency` are needed from `since` on, but no exchange rate is known that
+    /// early (never fetched, or a currency the ECB does not publish): they count for zero.
+    MissingFxRate { currency: String, since: Date },
 }
 
 impl AlertKind {
     /// Every kind's code (setting "alerts.enabled.<code>").
-    pub const CODES: [&'static str; 7] = [
+    pub const CODES: [&'static str; 9] = [
         "missing_price",
         "stale_price",
         "fetch_error",
@@ -54,6 +60,8 @@ impl AlertKind {
         "uncategorized",
         "budget_exceeded",
         "files_to_import",
+        "update_available",
+        "missing_fx_rate",
     ];
 
     pub fn code(&self) -> &'static str {
@@ -65,6 +73,8 @@ impl AlertKind {
             AlertKind::UncategorizedTx { .. } => "uncategorized",
             AlertKind::BudgetExceeded { .. } => "budget_exceeded",
             AlertKind::NewFilesToImport { .. } => "files_to_import",
+            AlertKind::UpdateAvailable { .. } => "update_available",
+            AlertKind::MissingFxRate { .. } => "missing_fx_rate",
         }
     }
 
@@ -73,10 +83,12 @@ impl AlertKind {
             AlertKind::FetchError { .. } => Severity::Error,
             AlertKind::MissingPriceThisYear { .. }
             | AlertKind::StalePrice { .. }
-            | AlertKind::BudgetExceeded { .. } => Severity::Warning,
+            | AlertKind::BudgetExceeded { .. }
+            | AlertKind::MissingFxRate { .. } => Severity::Warning,
             AlertKind::StaleBalance { .. }
             | AlertKind::UncategorizedTx { .. }
-            | AlertKind::NewFilesToImport { .. } => Severity::Info,
+            | AlertKind::NewFilesToImport { .. }
+            | AlertKind::UpdateAvailable { .. } => Severity::Info,
         }
     }
 
@@ -90,6 +102,8 @@ impl AlertKind {
             AlertKind::UncategorizedTx { .. } => AlertTarget::Categorization,
             AlertKind::BudgetExceeded { month, .. } => AlertTarget::Cashflow(*month),
             AlertKind::NewFilesToImport { .. } => AlertTarget::Import,
+            AlertKind::UpdateAvailable { .. } => AlertTarget::Update,
+            AlertKind::MissingFxRate { .. } => AlertTarget::Prices,
         }
     }
 
@@ -108,6 +122,9 @@ impl AlertKind {
                 category_id, month, ..
             } => format!("budget_exceeded:{category_id}:{month}"),
             AlertKind::NewFilesToImport { .. } => "files_to_import".to_string(),
+            // Dismissing 0.2.0 does not dismiss 0.3.0.
+            AlertKind::UpdateAvailable { version } => format!("update_available:{version}"),
+            AlertKind::MissingFxRate { currency, .. } => format!("missing_fx_rate:{currency}"),
         }
     }
 }
@@ -124,9 +141,14 @@ pub enum Severity {
 pub enum AlertTarget {
     Asset(AssetId),
     Account(AccountId),
+    Loan(LoanId),
     Categorization,
     Cashflow(YearMonth),
     Import,
+    /// Where to download the new version.
+    Update,
+    /// Settings › Prices (automatic updates, which fetch the exchange rates too).
+    Prices,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,6 +176,8 @@ pub struct AlertContext<'a> {
     pub settings: &'a Settings,
     /// Result of the last scan of the import folder.
     pub files_to_import: usize,
+    /// Latest published version ("0.2.0"), when it was checked. None: unknown or check off.
+    pub latest_version: Option<&'a str>,
 }
 
 fn is_held(s: &Snapshot, asset_id: AssetId, today: Date) -> bool {
@@ -170,9 +194,9 @@ fn missing_price_this_year(s: &Snapshot, ctx: &AlertContext) -> Vec<Alert> {
         .iter()
         .filter(|asset| is_held(s, asset.id, ctx.today))
         .filter(|asset| {
-            !s.prices_of(asset.id)
+            !s.quotes_of(asset.id)
                 .iter()
-                .any(|price| price.currency == "EUR" && price.date.year() == year)
+                .any(|price| price.date.year() == year)
         })
         .map(|asset| {
             Alert::new(AlertKind::MissingPriceThisYear {
@@ -195,7 +219,7 @@ fn stale_price(s: &Snapshot, ctx: &AlertContext, missing: &[Alert]) -> Vec<Alert
             })
         })
         .filter_map(|asset| {
-            let last = s.prices_of(asset.id).iter().map(|price| price.date).max()?;
+            let last = s.quotes_of(asset.id).last()?.date;
             let days = days_between(last, ctx.today);
             (days > max_days).then(|| {
                 Alert::new(AlertKind::StalePrice {
@@ -289,6 +313,30 @@ fn files_to_import(ctx: &AlertContext) -> Vec<Alert> {
     })]
 }
 
+/// Currencies needed before their first known rate (or without any rate).
+fn missing_fx_rate(s: &Snapshot, ctx: &AlertContext) -> Vec<Alert> {
+    crate::fx::currencies_needed(s, ctx.today)
+        .into_iter()
+        .filter(|(currency, since)| {
+            s.fx_rates_of(currency)
+                .first()
+                .is_none_or(|(first, _)| first > since)
+        })
+        .map(|(currency, since)| Alert::new(AlertKind::MissingFxRate { currency, since }))
+        .collect()
+}
+
+fn update_available(ctx: &AlertContext) -> Vec<Alert> {
+    match ctx.latest_version {
+        Some(latest) if crate::version::is_newer(latest, crate::version::CURRENT) => {
+            vec![Alert::new(AlertKind::UpdateAvailable {
+                version: latest.trim_start_matches('v').to_string(),
+            })]
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// Every alert of the enabled kinds (dismissed ones included), sorted.
 fn all(s: &Snapshot, ctx: &AlertContext) -> Vec<Alert> {
     let missing = missing_price_this_year(s, ctx);
@@ -299,6 +347,8 @@ fn all(s: &Snapshot, ctx: &AlertContext) -> Vec<Alert> {
     alerts.extend(uncategorized(s, ctx));
     alerts.extend(budget_exceeded(s, ctx));
     alerts.extend(files_to_import(ctx));
+    alerts.extend(update_available(ctx));
+    alerts.extend(missing_fx_rate(s, ctx));
     alerts.retain(|alert| ctx.settings.alert_enabled(alert.kind.code()));
     alerts.sort_by(|a, b| {
         (a.severity, a.kind.code(), &a.key).cmp(&(b.severity, b.kind.code(), &b.key))
@@ -336,6 +386,7 @@ mod tests {
             today: TODAY,
             settings,
             files_to_import: files,
+            latest_version: None,
         };
         evaluate(s, &ctx)
             .iter()
@@ -345,6 +396,56 @@ mod tests {
 
     fn quiet() -> Settings {
         Settings::default()
+    }
+
+    #[test]
+    fn missing_exchange_rates_are_reported_once_per_currency() {
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, AccountType::Savings)
+            .account_currency(1, "USD")
+            .balance(1, date(2025, 1, 2), 100_000)
+            .account(2, 1, AccountType::Savings)
+            .account_currency(2, "GBP")
+            .balance(2, date(2025, 3, 3), 100_000)
+            .loan(1, &[(1, 10_000)], 1_200_000, "0", date(2025, 2, 1), 12)
+            .loan_currency(1, "GBP")
+            // Dollars from their first day on; pounds only from April.
+            .fx_rate("USD", date(2025, 1, 2), "0.9")
+            .fx_rate("GBP", date(2025, 4, 1), "1.2")
+            .build();
+        let mut settings = quiet();
+        settings.set_alert_enabled("stale_balance", false);
+        let ctx = AlertContext {
+            today: TODAY,
+            settings: &settings,
+            files_to_import: 0,
+            latest_version: None,
+        };
+        let alerts = evaluate(&s, &ctx);
+        assert_eq!(alerts.len(), 1);
+        assert_eq!(
+            alerts[0].kind,
+            AlertKind::MissingFxRate {
+                currency: "GBP".into(),
+                since: date(2025, 2, 1)
+            }
+        );
+        assert_eq!(alerts[0].target, AlertTarget::Prices);
+    }
+
+    #[test]
+    fn a_price_in_another_currency_counts_as_a_price() {
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .asset(1, AssetType::Etf, "S&P 500")
+            .trade(1, 1, date(2024, 1, 2), TradeSide::Buy, "1", "100")
+            .price_in(1, date(2025, 6, 2), "120", "USD")
+            .fx_rate("USD", date(2024, 1, 2), "0.9")
+            .build();
+        let mut settings = quiet();
+        settings.set_alert_enabled("stale_price", false);
+        assert_eq!(kinds(&s, &settings, 0), Vec::<String>::new());
     }
 
     #[test]
@@ -405,6 +506,7 @@ mod tests {
             today: TODAY,
             settings: &quiet(),
             files_to_import: 0,
+            latest_version: None,
         };
         let alerts = evaluate(&s, &ctx);
         assert_eq!(alerts[0].severity, Severity::Error);
@@ -449,6 +551,7 @@ mod tests {
             today: TODAY,
             settings: &quiet(),
             files_to_import: 0,
+            latest_version: None,
         };
         assert_eq!(
             evaluate(&s, &ctx)[0].kind,
@@ -474,6 +577,7 @@ mod tests {
             today: TODAY,
             settings: &quiet(),
             files_to_import: 0,
+            latest_version: None,
         };
         assert_eq!(
             evaluate(&s, &ctx),
@@ -485,6 +589,28 @@ mod tests {
             })]
         );
         assert_eq!(evaluate(&s, &ctx)[0].key, "budget_exceeded:5:2025-06");
+    }
+
+    #[test]
+    fn update_available_only_for_a_newer_version() {
+        let s = SnapshotBuilder::new().build();
+        let settings = quiet();
+        let keys = |latest: Option<&str>| -> Vec<String> {
+            let ctx = AlertContext {
+                today: TODAY,
+                settings: &settings,
+                files_to_import: 0,
+                latest_version: latest,
+            };
+            evaluate(&s, &ctx)
+                .into_iter()
+                .map(|alert| alert.key)
+                .collect()
+        };
+        assert_eq!(keys(Some("v99.0.0")), ["update_available:99.0.0"]);
+        assert!(keys(Some(crate::version::CURRENT)).is_empty());
+        assert!(keys(Some("0.0.1")).is_empty());
+        assert!(keys(None).is_empty());
     }
 
     #[test]
@@ -507,11 +633,12 @@ mod tests {
         settings
             .alerts_dismissed
             .push("missing_price:1:2025".into());
-        assert!(kinds(&s, &settings, 0).is_empty());
+        assert_eq!(kinds(&s, &settings, 0), Vec::<String>::new());
         let ctx = AlertContext {
             today: TODAY,
             settings: &settings,
             files_to_import: 0,
+            latest_version: None,
         };
         assert_eq!(dismissed(&s, &ctx).len(), 1);
     }

@@ -121,6 +121,8 @@ const PROJECTION_KEY: &str = "projection";
 const MCP_ENABLED_KEY: &str = "mcp.enabled";
 const MCP_AGGREGATES_KEY: &str = "mcp.aggregates_only";
 const BACKUP_LAST_KEY: &str = "backup.last";
+const UPDATE_CHECK_KEY: &str = "update.check";
+const REFERENCE_CURRENCY_KEY: &str = "currency.reference";
 
 /// Choices of the number of automatic backups kept.
 pub const BACKUP_KEEP_CHOICES: [u32; 4] = [7, 14, 30, 60];
@@ -170,6 +172,11 @@ pub struct Settings {
     pub mcp_enabled: bool,
     /// The assistant only gets totals: no transaction nor label. Default: no.
     pub mcp_aggregates_only: bool,
+    /// Asks GitHub once a day whether a newer version of Paraige is out. Default: yes.
+    pub update_check: bool,
+    /// Currency of every total (ISO code, upper case). Amounts in another currency are
+    /// converted to it. Default: EUR.
+    pub reference_currency: String,
 }
 
 /// Horizons offered by the Projection page, in years.
@@ -224,6 +231,8 @@ impl Default for Settings {
             projection: ProjectionPrefs::default(),
             mcp_enabled: false,
             mcp_aggregates_only: false,
+            update_check: true,
+            reference_currency: "EUR".to_string(),
         }
     }
 }
@@ -313,6 +322,13 @@ impl Settings {
                 parse_bool,
                 defaults.mcp_aggregates_only,
             ),
+            update_check: read(pairs, UPDATE_CHECK_KEY, parse_bool, defaults.update_check),
+            reference_currency: read(
+                pairs,
+                REFERENCE_CURRENCY_KEY,
+                parse_currency,
+                defaults.reference_currency,
+            ),
             projection: pairs
                 .get(PROJECTION_KEY)
                 .and_then(|json| serde_json::from_str(json).ok())
@@ -388,6 +404,11 @@ impl Settings {
                 MCP_AGGREGATES_KEY.to_string(),
                 self.mcp_aggregates_only.to_string(),
             ),
+            (UPDATE_CHECK_KEY.to_string(), self.update_check.to_string()),
+            (
+                REFERENCE_CURRENCY_KEY.to_string(),
+                self.reference_currency.clone(),
+            ),
         ])
         // Every kind is written, so that turning one back on is saved too.
         .chain(crate::alerts::AlertKind::CODES.iter().map(|code| {
@@ -438,6 +459,11 @@ impl Settings {
 /// "7" -> 7, between 1 and 3650 days.
 fn parse_days(code: &str) -> Option<u32> {
     code.parse().ok().filter(|days| (1..=3650).contains(days))
+}
+
+/// "USD": 3 upper-case ASCII letters.
+fn parse_currency(code: &str) -> Option<String> {
+    (code.len() == 3 && code.chars().all(|c| c.is_ascii_uppercase())).then(|| code.to_string())
 }
 
 /// "true" / "false".
@@ -510,6 +536,7 @@ mod tests {
         assert_eq!(Locale::default(), Locale::Fr);
         assert!(Settings::default().fetch_enabled);
         assert_eq!(Settings::default().fetch_interval_hours, 4);
+        assert!(Settings::default().update_check);
     }
 
     #[test]
@@ -541,6 +568,8 @@ mod tests {
             },
             mcp_enabled: true,
             mcp_aggregates_only: true,
+            update_check: false,
+            reference_currency: "CHF".to_string(),
         };
         settings.set_hidden_in_sidebar("recap", true);
         settings.set_hidden_in_sidebar("holidays", true);
@@ -559,6 +588,7 @@ mod tests {
             ("ui.theme".to_string(), "sepia".to_string()),
             ("unknown.key".to_string(), "x".to_string()),
             ("fetch.interval_hours".to_string(), "5".to_string()),
+            ("currency.reference".to_string(), "usd".to_string()),
         ]);
         assert_eq!(Settings::from_pairs(&pairs), Settings::default());
         assert_eq!(Settings::from_pairs(&HashMap::new()), Settings::default());

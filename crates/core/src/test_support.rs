@@ -110,6 +110,12 @@ impl SnapshotBuilder {
         self
     }
 
+    /// Currency of an already added account ("USD").
+    pub fn account_currency(mut self, account_id: AccountId, currency: &str) -> Self {
+        self.account_mut(account_id).currency = currency.to_string();
+        self
+    }
+
     pub fn category(mut self, id: CategoryId, name: &str) -> Self {
         self.parts.categories.push(Category {
             id,
@@ -239,6 +245,30 @@ impl SnapshotBuilder {
         self
     }
 
+    /// Exchange rate: euros per unit of `currency`, e.g. `fx_rate("USD", date, "0.92")`.
+    pub fn fx_rate(mut self, currency: &str, date: Date, eur_per_unit: &str) -> Self {
+        self.parts.fx_rates.push(crate::model::FxRate {
+            currency: currency.to_string(),
+            date,
+            eur_per_unit: dec(eur_per_unit),
+            source: "ecb".to_string(),
+        });
+        self
+    }
+
+    /// Currency of the totals (setting), e.g. "CHF".
+    pub fn reference_currency(mut self, currency: &str) -> Self {
+        self.parts.settings.reference_currency = currency.to_string();
+        self
+    }
+
+    /// Currency of the last transaction added ("USD").
+    pub fn last_tx_currency(mut self, currency: &str) -> Self {
+        let tx = self.parts.txs.last_mut().expect("add a transaction first");
+        tx.currency = currency.to_string();
+        self
+    }
+
     /// EUR price, e.g. `price(1, date, "12.5")`.
     pub fn price(self, asset_id: AssetId, date: Date, price: &str) -> Self {
         self.price_in(asset_id, date, price, "EUR")
@@ -357,6 +387,25 @@ impl SnapshotBuilder {
             note: None,
             created_at: Timestamp::UNIX_EPOCH,
         });
+        self
+    }
+
+    /// Currency of an already added loan ("CHF").
+    pub fn loan_currency(mut self, loan_id: LoanId, currency: &str) -> Self {
+        let loan = self
+            .parts
+            .loans
+            .iter_mut()
+            .find(|loan| loan.id == loan_id)
+            .expect("loan_currency: add the loan first");
+        loan.currency = currency.to_string();
+        self
+    }
+
+    /// Currency of the last trade added ("USD").
+    pub fn last_trade_currency(mut self, currency: &str) -> Self {
+        let trade = self.parts.trades.last_mut().expect("add a trade first");
+        trade.currency = currency.to_string();
         self
     }
 

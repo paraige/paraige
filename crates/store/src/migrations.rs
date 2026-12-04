@@ -14,6 +14,7 @@ const MIGRATIONS: &[(i32, &str)] = &[
     (2, include_str!("../migrations/0002_price_sources.sql")),
     (3, include_str!("../migrations/0003_savings_category.sql")),
     (4, include_str!("../migrations/0004_statement_sources.sql")),
+    (5, include_str!("../migrations/0005_fx_rates.sql")),
 ];
 
 /// Schema version this build knows.

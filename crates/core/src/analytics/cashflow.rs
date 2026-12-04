@@ -52,14 +52,15 @@ pub struct CashflowMonth {
     pub tx_count: usize,
 }
 
-/// The month's transactions (owner's accounts only, if given), each with its amount × share.
+/// The month's transactions (owner's accounts only, if given), each with its amount × share in
+/// the reference currency (a transaction without exchange rate is left out).
 fn month_txs(s: &Snapshot, month: YearMonth, owner: Option<OwnerId>) -> Vec<(&Tx, Money)> {
     s.txs
         .range(month.first_day(), month.next().first_day())
         .iter()
         .filter_map(|tx| {
             let share = s.account_share(tx.account_id, owner)?;
-            Some((tx, share.apply(tx.amount)))
+            Some((tx, share.apply(s.tx_amount(tx)?)))
         })
         .collect()
 }
@@ -246,6 +247,74 @@ mod tests {
             .category(3, "Logement")
             .category(4, "Neutre")
             .category_flags(3, true, false, false)
+    }
+
+    /// March 2025: groceries paid in euros and in dollars (1 $ = 0.90 € until March 14,
+    /// 0.80 € from March 15), a transfer of 1 000 € that arrives as 1 240 $ (992 €), and a
+    /// payment in pounds without any rate.
+    fn two_currencies() -> Snapshot {
+        SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, AccountType::Checking)
+            .account(3, 1, AccountType::Checking)
+            .account_currency(3, "USD")
+            .category(2, "Courses")
+            .category(5, "Virements")
+            .category_flags(5, false, false, true)
+            .budget(2, 14_000)
+            .fx_rate("USD", date(2025, 3, 1), "0.9")
+            .fx_rate("USD", date(2025, 3, 15), "0.8")
+            .tx(1, date(2025, 3, 5), -10_000, Some(2))
+            .tx(3, date(2025, 3, 10), -5_000, Some(2))
+            .last_tx_currency("USD")
+            .tx(3, date(2025, 3, 20), -2_500, Some(2))
+            .last_tx_currency("USD")
+            .tx(1, date(2025, 3, 16), -100_000, Some(5))
+            .tx(3, date(2025, 3, 16), 124_000, Some(5))
+            .last_tx_currency("USD")
+            .tx(1, date(2025, 3, 25), -9_999, Some(2))
+            .last_tx_currency("GBP")
+            .build()
+    }
+
+    #[test]
+    fn flows_in_two_currencies_are_added_in_euros() {
+        let s = two_currencies();
+        let month = cashflow_month(&s, march(), None);
+        // 100 € + 50 $ × 0.90 + 25 $ × 0.80; the pounds are left out (no rate).
+        assert_eq!(amount(&month.expenses, Some(2)), Some(16_500));
+        // The transfer does not cancel out: 8 € lost in the exchange.
+        assert_eq!(amount(&month.expenses, Some(5)), Some(800));
+        assert_eq!(
+            month.days[9].spent,
+            Money::from_cents(4_500),
+            "March 10, in euros"
+        );
+        // Budget of 140 €: under it in euros alone, over it with the dollars.
+        let line = &month.budget_lines[0];
+        assert_eq!(line.actual, Money::from_cents(16_500));
+        assert!(line.actual > line.budget);
+
+        let in_out =
+            crate::analytics::recap::in_out_between(&s, date(2025, 3, 1), date(2025, 3, 31), None);
+        assert_eq!(in_out.spending, Money::from_cents(17_300));
+        let spending = crate::analytics::spending::spending(
+            &s,
+            date(2025, 3, 1),
+            date(2025, 3, 31),
+            None,
+            None,
+            crate::analytics::spending::GroupBy::Category,
+        );
+        assert_eq!(
+            spending.spending,
+            Money::from_cents(16_500),
+            "transfers left out"
+        );
+        let ids: Vec<_> = s.txs.all().iter().map(|tx| tx.id).collect();
+        let summary = crate::analytics::tx_query::summarize(&s, &ids, None);
+        assert_eq!(summary.count, 6);
+        assert_eq!(summary.net, Money::from_cents(-17_300));
     }
 
     fn amount(items: &[FlowItem], category: CategoryKey) -> Option<i64> {

@@ -4,16 +4,16 @@
 
 use std::collections::HashMap;
 
-use crate::Date;
 use crate::ids::{AccountId, AssetId, BankId, CategoryId, LoanId, OwnerId, TxId};
 use crate::model::{
     Account, Asset, AssetType, BalancePoint, Bank, Budget, Category, CategoryRule, CsvFormatRecord,
-    FetchStatus, Holiday, HolidayLink, ImportBatch, Loan, LoanPayment, Owner, PricePoint, Trade,
-    Tx,
+    FetchStatus, FxRate, Holiday, HolidayLink, ImportBatch, Loan, LoanPayment, Owner, PricePoint,
+    Trade, Tx,
 };
 use crate::ownership::{self, Share};
 use crate::settings::Settings;
 use crate::text::search_key;
+use crate::{Date, Decimal};
 
 /// Raw, unsorted data handed to `Snapshot::new` (by the loader and by tests).
 #[derive(Debug, Default)]
@@ -36,6 +36,7 @@ pub struct SnapshotParts {
     pub csv_formats: Vec<CsvFormatRecord>,
     pub import_batches: Vec<ImportBatch>,
     pub fetch_statuses: Vec<FetchStatus>,
+    pub fx_rates: Vec<FxRate>,
     pub settings: Settings,
 }
 
@@ -77,6 +78,13 @@ pub struct Snapshot {
     balances: HashMap<AccountId, Vec<BalancePoint>>,
     /// Per asset, EUR only, sorted by date.
     prices: HashMap<AssetId, Vec<PricePoint>>,
+    /// Per asset, prices in another currency than EUR (left out of `prices`), sorted by date.
+    other_prices: HashMap<AssetId, Vec<PricePoint>>,
+    /// Per asset, the price of each day whatever its currency (the one in the reference
+    /// currency first, then EUR, then the others by code), sorted by date: what values it.
+    quotes: HashMap<AssetId, Vec<PricePoint>>,
+    /// Per currency (never EUR), euros per unit, sorted by date.
+    fx_rates: HashMap<String, Vec<(Date, Decimal)>>,
     owner_index: HashMap<OwnerId, usize>,
     bank_index: HashMap<BankId, usize>,
     account_index: HashMap<AccountId, usize>,
@@ -110,6 +118,7 @@ impl Snapshot {
             mut csv_formats,
             mut import_batches,
             fetch_statuses,
+            fx_rates,
             settings,
         } = parts;
 
@@ -134,6 +143,8 @@ impl Snapshot {
         csv_formats.sort_by(|a, b| (a.bank_id, &a.format_id).cmp(&(b.bank_id, &b.format_id)));
         import_batches.sort_by(|a, b| b.imported_at.cmp(&a.imported_at).then(b.id.cmp(&a.id)));
 
+        let quotes = group_quotes(&prices, &settings.reference_currency);
+        let (prices, other_prices) = group_eur_prices(prices);
         Snapshot {
             owner_index: index_by(&owners, |owner| owner.id),
             bank_index: index_by(&banks, |bank| bank.id),
@@ -141,7 +152,10 @@ impl Snapshot {
             category_index: index_by(&categories, |category| category.id),
             asset_index: index_by(&assets, |asset| asset.id),
             balances: group_balances(balances),
-            prices: group_eur_prices(prices),
+            prices,
+            other_prices,
+            quotes,
+            fx_rates: group_fx_rates(fx_rates),
             owners,
             banks,
             accounts,
@@ -209,9 +223,41 @@ impl Snapshot {
         self.balances.get(&account_id).map_or(&[], Vec::as_slice)
     }
 
-    /// EUR prices of an asset, sorted by date (empty if none).
+    /// EUR prices of an asset, sorted by date (empty if none): those the automatic updates
+    /// fetch. To value a position, use `quotes_of`.
     pub fn prices_of(&self, asset_id: AssetId) -> &[PricePoint] {
         self.prices.get(&asset_id).map_or(&[], Vec::as_slice)
+    }
+
+    /// One price per day of an asset, in any currency, sorted by date: on a day with several,
+    /// the one in the reference currency, else in EUR, else the first currency by code. This is
+    /// what values a position (converted to the reference currency).
+    pub fn quotes_of(&self, asset_id: AssetId) -> &[PricePoint] {
+        self.quotes.get(&asset_id).map_or(&[], Vec::as_slice)
+    }
+
+    /// Every price of an asset, in every currency, sorted by date then currency (the asset page
+    /// lists them all).
+    pub fn all_prices_of(&self, asset_id: AssetId) -> Vec<PricePoint> {
+        let mut prices: Vec<PricePoint> = self
+            .prices_of(asset_id)
+            .iter()
+            .chain(self.other_prices_of(asset_id))
+            .cloned()
+            .collect();
+        prices.sort_by(|a, b| (a.date, &a.currency).cmp(&(b.date, &b.currency)));
+        prices
+    }
+
+    /// Prices of an asset in other currencies than EUR, sorted by date (empty if none).
+    pub fn other_prices_of(&self, asset_id: AssetId) -> &[PricePoint] {
+        self.other_prices.get(&asset_id).map_or(&[], Vec::as_slice)
+    }
+
+    /// Exchange rates of a currency (euros per unit), sorted by date. Empty for EUR and for a
+    /// currency without any rate.
+    pub fn fx_rates_of(&self, currency: &str) -> &[(Date, Decimal)] {
+        self.fx_rates.get(currency).map_or(&[], Vec::as_slice)
     }
 
     /// Trades of an asset, sorted by date. Each trade carries its owners' shares.
@@ -386,24 +432,63 @@ fn group_balances(balances: Vec<BalancePoint>) -> HashMap<AccountId, Vec<Balance
     by_account
 }
 
-/// Keeps EUR prices only: the whole app works in euros (multi-currency is out of scope).
-fn group_eur_prices(prices: Vec<PricePoint>) -> HashMap<AssetId, Vec<PricePoint>> {
-    let mut ignored = 0;
-    let mut by_asset: HashMap<AssetId, Vec<PricePoint>> = HashMap::new();
+/// EUR prices (those the automatic updates fetch) and the prices in other currencies, kept apart.
+/// Positions are valued from `quotes`, which merges them. Both sorted by date.
+type PricesByAsset = HashMap<AssetId, Vec<PricePoint>>;
+fn group_eur_prices(prices: Vec<PricePoint>) -> (PricesByAsset, PricesByAsset) {
+    let mut eur: PricesByAsset = HashMap::new();
+    let mut other: PricesByAsset = HashMap::new();
     for price in prices {
-        if price.currency == "EUR" {
-            by_asset.entry(price.asset_id).or_default().push(price);
+        let map = if price.currency == "EUR" {
+            &mut eur
         } else {
-            ignored += 1;
-        }
+            &mut other
+        };
+        map.entry(price.asset_id).or_default().push(price);
     }
-    if ignored > 0 {
-        log::warn!("{ignored} prices in another currency than EUR ignored");
+    for points in eur.values_mut().chain(other.values_mut()) {
+        points.sort_by(|a, b| (a.date, &a.currency).cmp(&(b.date, &b.currency)));
+    }
+    (eur, other)
+}
+
+/// One price per (asset, day), whatever its currency: see `Snapshot::quotes_of`.
+fn group_quotes(prices: &[PricePoint], reference: &str) -> PricesByAsset {
+    let rank = |price: &PricePoint| match price.currency.as_str() {
+        currency if currency == reference => 0,
+        "EUR" => 1,
+        _ => 2,
+    };
+    let mut by_asset: PricesByAsset = HashMap::new();
+    for price in prices {
+        by_asset
+            .entry(price.asset_id)
+            .or_default()
+            .push(price.clone());
     }
     for points in by_asset.values_mut() {
-        points.sort_by_key(|point| point.date);
+        points.sort_by(|a, b| (a.date, rank(a), &a.currency).cmp(&(b.date, rank(b), &b.currency)));
+        points.dedup_by_key(|point| point.date); // keeps the first: the preferred currency
     }
     by_asset
+}
+
+/// Rates per currency, sorted by date (one per day: the last one given wins).
+fn group_fx_rates(rates: Vec<FxRate>) -> HashMap<String, Vec<(Date, Decimal)>> {
+    let mut by_currency: HashMap<String, Vec<(Date, Decimal)>> = HashMap::new();
+    for rate in rates.into_iter().filter(|rate| rate.currency != "EUR") {
+        by_currency
+            .entry(rate.currency)
+            .or_default()
+            .push((rate.date, rate.eur_per_unit));
+    }
+    for points in by_currency.values_mut() {
+        points.sort_by_key(|(date, _)| *date);
+        points.reverse();
+        points.dedup_by_key(|(date, _)| *date);
+        points.reverse();
+    }
+    by_currency
 }
 
 /// Display order of asset types (order of `AssetType::ALL`).

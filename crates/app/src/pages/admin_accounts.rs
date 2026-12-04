@@ -115,7 +115,13 @@ impl Render for AdminAccountsPage {
                                     .text_color(cx.theme().muted_foreground)
                                     .child(format::date(point.date, locale)),
                             )
-                            .child(values::money(cx, point.amount)),
+                            .child(values::money_converted(
+                                cx,
+                                point.amount,
+                                &account.currency,
+                                snapshot.convert(point.amount, &account.currency, today),
+                                false,
+                            )),
                         None => h_flex().justify_end().child("—"),
                     };
                     vec![

@@ -10,8 +10,10 @@ use crate::tools;
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS: &str = "Paraige is a personal wealth tracker. These read-only tools give the \
-household's accounts, assets, loans, transactions, cash flow and recaps. Amounts are euros, \
-as decimal strings; dates are ISO (YYYY-MM-DD), months YYYY-MM. Owners, accounts and \
+household's accounts, assets, loans, transactions, cash flow and recaps. Amounts are decimal \
+strings in the answer's reference_currency (every total, converted at the European Central Bank \
+rate of its day), except where an item gives its own currency (an account's balance, a \
+transaction, a loan); dates are ISO (YYYY-MM-DD), months YYYY-MM. Owners, accounts and \
 categories can be given by name or id (see list_owners, list_accounts, list_categories). \
 Prefer the aggregated tools (overview, cash_flow, recap, spending) to adding up transactions \
 yourself. For what can be spent or bought, use overview.liquidity.available_now: money on \
