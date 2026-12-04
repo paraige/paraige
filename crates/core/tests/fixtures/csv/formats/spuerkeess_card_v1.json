@@ -14,7 +14,7 @@
     "bookingDateIdx": 0,
     "descriptionIdx": 1,
     "valueDateIdx": null,
-    "currencyIdx": 4,
+    "currencyIdx": null,
     "amountIdx": 5,
     "creditIdx": null,
     "debitIdx": null,

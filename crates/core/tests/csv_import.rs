@@ -113,17 +113,19 @@ fn csv_fixtures_give_the_expected_rows() {
                     d(2025, 3, 14),
                     None,
                     "LIBRAIRIE CENTRALE",
-                    "EUR",
+                    "",
                     -1250,
                     None,
                     None,
                 ),
+                // Paid in CHF, but the amount read is "Montant en EUR": the row is in the
+                // account's currency (empty here), not in the "Devise" of the payment.
                 (
                     3,
                     d(2025, 3, 13),
                     None,
                     "HOTEL DU LAC",
-                    "CHF",
+                    "",
                     -12530,
                     None,
                     None,
