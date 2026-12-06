@@ -17,6 +17,7 @@ jiff = { workspace = true }
 rust_decimal = { workspace = true }
 mlua = { workspace = true }
 scraper = { workspace = true }
+jsonwebtoken = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

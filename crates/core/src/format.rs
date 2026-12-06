@@ -231,6 +231,39 @@ pub fn date(value: Date, locale: Locale) -> String {
     }
 }
 
+/// The pattern of [`date`] for date fields and timestamps: `%d/%m/%Y` / `%Y-%m-%d`.
+pub fn date_pattern(locale: Locale) -> &'static str {
+    match locale {
+        Locale::Fr => "%d/%m/%Y",
+        Locale::En => "%Y-%m-%d",
+    }
+}
+
+/// Date and time of a timestamp: `%d/%m/%Y %H:%M` / `%Y-%m-%d %H:%M`.
+pub fn date_time_pattern(locale: Locale) -> &'static str {
+    match locale {
+        Locale::Fr => "%d/%m/%Y %H:%M",
+        Locale::En => "%Y-%m-%d %H:%M",
+    }
+}
+
+/// A file size in megabytes, one decimal: `12,3 Mo` / `12.3 MB`.
+pub fn megabytes(bytes: u64, locale: Locale) -> String {
+    let value = decimal(Decimal::from(bytes) / Decimal::from(1_048_576), 1, locale);
+    match locale {
+        Locale::Fr => format!("{value} Mo"),
+        Locale::En => format!("{value} MB"),
+    }
+}
+
+/// Example shown in an empty amount field: `1 234,56` / `1,234.56` (both are read either way).
+pub fn amount_example(locale: Locale) -> &'static str {
+    match locale {
+        Locale::Fr => "1 234,56",
+        Locale::En => "1,234.56",
+    }
+}
+
 /// `mars 2025` / `March 2025`.
 pub fn month_label(month: YearMonth, locale: Locale) -> String {
     let names = match locale {
@@ -464,5 +497,11 @@ mod tests {
         assert_eq!(weekday_short(0, Fr), "L");
         assert_eq!(weekday_short(3, Fr), "J");
         assert_eq!(weekday_short(6, En), "S");
+    }
+
+    #[test]
+    fn file_sizes_follow_the_locale() {
+        assert_eq!(megabytes(12_897_485, Fr), "12,3 Mo");
+        assert_eq!(megabytes(12_897_485, En), "12.3 MB");
     }
 }

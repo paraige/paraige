@@ -90,6 +90,31 @@ impl SnapshotBuilder {
         self
     }
 
+    /// An Enable Banking authorisation of a bank, valid until `valid_until` (RUST/27).
+    pub fn eb_bank(mut self, bank_id: BankId, valid_until: Timestamp) -> Self {
+        self.parts.eb_banks.push(crate::enable_banking::EbBank {
+            bank_id,
+            aspsp_name: "Mock ASPSP".to_string(),
+            aspsp_country: "FR".to_string(),
+            session_id: Some(format!("session-{bank_id}")),
+            valid_until: Some(valid_until),
+        });
+        self
+    }
+
+    /// An account linked to Enable Banking.
+    pub fn eb_link(mut self, account_id: AccountId) -> Self {
+        self.parts.eb_links.push(crate::enable_banking::EbLink {
+            account_id,
+            identification_hash: format!("hash-{account_id}"),
+            account_uid: Some(format!("uid-{account_id}")),
+            trust_ids: true,
+            last_sync: None,
+            synced_until: None,
+        });
+        self
+    }
+
     /// Attaches an already added account to a bank.
     pub fn account_bank(mut self, account_id: AccountId, bank_id: BankId) -> Self {
         self.account_mut(account_id).bank_id = Some(bank_id);
@@ -228,8 +253,21 @@ impl SnapshotBuilder {
             price_source: crate::model::PriceSource::for_type(asset_type)[0].clone(),
             source_code: None,
             fine_weight_g: None,
+            account_id: None,
             created_at: Timestamp::UNIX_EPOCH,
         });
+        self
+    }
+
+    /// An already added asset, held in `account_id`.
+    pub fn asset_in_account(mut self, asset_id: AssetId, account_id: AccountId) -> Self {
+        let asset = self
+            .parts
+            .assets
+            .iter_mut()
+            .find(|asset| asset.id == asset_id)
+            .expect("add the asset first");
+        asset.account_id = Some(account_id);
         self
     }
 

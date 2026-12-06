@@ -12,6 +12,7 @@ pub mod chart_data;
 pub mod csv_import;
 pub mod dates;
 pub mod decimal;
+pub mod enable_banking;
 pub mod fingerprint;
 pub mod format;
 pub mod fx;

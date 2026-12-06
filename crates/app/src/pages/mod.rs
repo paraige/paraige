@@ -30,14 +30,17 @@ mod recap;
 mod recap_holdings;
 mod recurring;
 pub mod settings;
+mod settings_bank_sync;
 mod settings_encryption;
 mod settings_scripts;
+mod settings_secrets;
 mod settings_themes;
 mod transactions;
 mod welcome;
 
 use gpui_kit::{AnyView, App, AppContext as _, Window};
 
+pub use admin_forms::open_sheet;
 pub use import::import_files;
 
 use crate::nav::Route;

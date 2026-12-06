@@ -304,18 +304,23 @@ impl ImportPage {
                     .xsmall()
                     .on_click(move |_, window, cx| confirm_undo(&batch, window, cx))
                     .into_any_element()
-                } else {
+                } else if batch.source == "legacy" {
                     div()
                         .text_xs()
                         .text_color(cx.theme().muted_foreground)
                         .child(tr("import.legacy"))
                         .into_any_element()
+                } else {
+                    div().into_any_element()
+                };
+                // A bank sync has no file: its row says where it comes from.
+                let file = match &batch.file_name {
+                    Some(name) => name.clone(),
+                    None if batch.source == "enablebanking" => tr("bank_sync.title").to_string(),
+                    None => String::new(),
                 };
                 vec![
-                    div()
-                        .truncate()
-                        .child(batch.file_name.clone().unwrap_or_default())
-                        .into_any_element(),
+                    div().truncate().child(file).into_any_element(),
                     div().child(values::date_text(cx, date)).into_any_element(),
                     div().truncate().child(account).into_any_element(),
                     div().child(batch.tx_count.to_string()).into_any_element(),
@@ -465,6 +470,7 @@ impl Render for ImportPage {
                     .disabled(dir.is_none() || self.scanning)
                     .on_click(cx.listener(|this, _, _, cx| this.start_scan(cx))),
             )
+            .children(crate::bank_sync::sync_all_button(cx))
             .child(
                 Button::new("import-file")
                     .label(tr("import.one_file"))

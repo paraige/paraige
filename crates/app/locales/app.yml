@@ -303,6 +303,12 @@ settings.data:
 settings.reveal:
   fr: Afficher dans le Finder
   en: Show in Finder
+settings.reveal_windows:
+  fr: Afficher dans l'Explorateur
+  en: Show in Explorer
+settings.reveal_linux:
+  fr: Afficher dans le dossier
+  en: Show in folder
 settings.data_counts:
   fr: "%{tx} mouvements · %{accounts} comptes · %{assets} actifs"
   en: "%{tx} transactions · %{accounts} accounts · %{assets} assets"
@@ -442,8 +448,8 @@ settings.sidebar:
   fr: "Barre latérale"
   en: "Sidebar"
 settings.sidebar_help:
-  fr: "Pages affichées dans la barre latérale. Les pages masquées restent accessibles par leurs raccourcis."
-  en: "Pages shown in the sidebar. Hidden pages stay reachable through their shortcuts."
+  fr: "Pages affichées dans la barre latérale. Une page masquée reste accessible par son raccourci, si elle en a un."
+  en: "Pages shown in the sidebar. A hidden page stays reachable through its keyboard shortcut, if it has one."
 
 # --- Transactions (RUST/10) ---------------------------------------------------
 common.all_feminine:
@@ -538,7 +544,7 @@ transactions.fingerprint:
   en: "Fingerprint"
 transactions.pick_date:
   fr: "jj/mm/aaaa"
-  en: "dd/mm/yyyy"
+  en: "yyyy-mm-dd"
 transactions.owner:
   fr: "Détenteur"
   en: "Owner"
@@ -563,8 +569,8 @@ cashflow.budget:
   fr: "Budget"
   en: "Budget"
 cashflow.saving:
-  fr: "Épargne"
-  en: "Savings"
+  fr: "Excédent"
+  en: "Surplus"
 cashflow.deficit:
   fr: "Déficit"
   en: "Deficit"
@@ -2789,6 +2795,9 @@ settings.alerts_price_days:
 settings.alerts_balance_days:
   fr: "Solde ancien après"
   en: "Balance old after"
+settings.alerts_eb_days:
+  fr: "Autorisation bancaire bientôt échue"
+  en: "Bank authorisation ending within"
 admin.flag_savings:
   fr: "Épargne"
   en: "Savings"
@@ -2819,6 +2828,9 @@ settings.tab.prices:
 settings.tab.import:
   fr: "Import"
   en: "Import"
+settings.tab.bank_sync:
+  fr: "Synchronisation bancaire"
+  en: "Bank sync"
 settings.tab.alerts:
   fr: "Alertes"
   en: "Alerts"
@@ -2939,6 +2951,27 @@ welcome.or:
   en: "Or, if you have used Paraige before:"
 
 # --- À propos (RUST/25) ----------------------------------------------------
+settings.tab.help:
+  fr: "Aide"
+  en: "Help"
+help.intro:
+  fr: "Le guide en ligne explique chaque page et chaque réglage de Paraige, avec des captures d'écran : premiers pas, import des relevés, synchronisation bancaire, sauvegardes, sécurité… Il s'ouvre dans votre navigateur."
+  en: "The online guide explains every page and every setting of Paraige, with screenshots: first steps, importing statements, bank sync, backups, security… It opens in your browser."
+help.guide:
+  fr: "Guide détaillé"
+  en: "Detailed guide"
+help.faq:
+  fr: "Questions fréquentes"
+  en: "FAQ"
+help.faq_help:
+  fr: "Des réponses courtes : deux ordinateurs, banque non reconnue, solde différent, mot de passe oublié…"
+  en: "Short answers: two computers, bank not recognised, balance not the bank's, forgotten password…"
+help.report:
+  fr: "Signaler un problème"
+  en: "Report a problem"
+help.report_help:
+  fr: "Sur GitHub, en français ou en anglais : la version de Paraige (À propos), ce que vous avez fait et ce qui s'est passé. Ne joignez jamais votre base ni vos relevés."
+  en: "On GitHub, in English or French: the version of Paraige (About), what you did and what happened. Never attach your database or your statements."
 settings.tab.about:
   fr: "À propos"
   en: "About"
@@ -2955,8 +2988,8 @@ about.release:
   fr: "build de production"
   en: "release build"
 about.text:
-  fr: "Suivi de patrimoine personnel. Vos données restent sur cet ordinateur : rien n'est envoyé, sauf les demandes de cours des actifs aux sites configurés et la vérification des nouvelles versions auprès de GitHub."
-  en: "Personal wealth tracking. Your data stays on this computer: nothing is sent, except asset price requests to the configured sites and the check for new versions on GitHub."
+  fr: "Suivi de patrimoine personnel. Vos données restent sur cet ordinateur : rien n'est envoyé, sauf les demandes de cours et de taux de change aux sites configurés, la vérification des nouvelles versions auprès de GitHub et, si vous l'activez, la synchronisation bancaire par Enable Banking."
+  en: "Personal wealth tracking. Your data stays on this computer: nothing is sent, except price and exchange rate requests to the configured sites, the check for new versions on GitHub and, if you turn it on, bank sync through Enable Banking."
 about.data_folder:
   fr: "Dossier des données"
   en: "Data folder"
@@ -3259,6 +3292,66 @@ unlock.damaged:
 encryption.title:
   fr: "Chiffrement"
   en: "Encryption"
+secrets.title:
+  fr: "Clés secrètes"
+  en: "Secret keys"
+secrets.what:
+  fr: "Clés d'API des cours (EODHD, CoinGecko) et clé privée de votre application Enable Banking. Les programmes de cours restent dans local.json : ce ne sont pas des secrets."
+  en: "API keys of the prices (EODHD, CoinGecko) and private key of your Enable Banking application. The price programs stay in local.json: they are not secrets."
+secrets.status_keyring:
+  fr: "Rangées dans le trousseau de cet ordinateur"
+  en: "Kept in this computer's keyring"
+secrets.status_file:
+  fr: "Dans local.json, en clair (votre choix)"
+  en: "In local.json, in clear (your choice)"
+secrets.status_file_pending:
+  fr: "Dans local.json, en clair : le trousseau les a refusées au démarrage"
+  en: "In local.json, in clear: the keyring refused them at start"
+secrets.status_file_no_keyring:
+  fr: "Dans local.json, en clair : aucun trousseau sur cet ordinateur"
+  en: "In local.json, in clear: no keyring on this computer"
+secrets.status_none_keyring:
+  fr: "Aucune clé enregistrée : elles iront dans le trousseau"
+  en: "No key saved: they will go to the keyring"
+secrets.status_none_file:
+  fr: "Aucune clé enregistrée : elles iront dans local.json"
+  en: "No key saved: they will go to local.json"
+secrets.status_unreadable:
+  fr: "Les clés enregistrées ne peuvent pas être lues : %{reason}. Saisissez-les à nouveau (Cours, Synchronisation bancaire) : elles remplaceront les anciennes."
+  en: "The saved keys cannot be read: %{reason}. Enter them again (Prices, Bank sync): they will replace the old ones."
+secrets.reason_no_keyring:
+  fr: "aucun trousseau sur cet ordinateur"
+  en: "no keyring on this computer"
+secrets.reason_key_missing:
+  fr: "leur clé n'est pas dans le trousseau de cet ordinateur (autre ordinateur, trousseau réinitialisé)"
+  en: "their key is not in this computer's keyring (another computer, keyring reset)"
+secrets.reason_refused:
+  fr: "le trousseau a refusé l'accès (%{error})"
+  en: "the keyring refused access (%{error})"
+secrets.reason_damaged:
+  fr: "local.json a été modifié ou est abîmé"
+  en: "local.json was changed or is damaged"
+secrets.use_keyring:
+  fr: "Ranger les clés dans le trousseau du système (recommandé)"
+  en: "Keep the keys in the system keyring (recommended)"
+secrets.move_now:
+  fr: "Ranger dans le trousseau"
+  en: "Move to the keyring"
+secrets.help:
+  fr: "Dans le trousseau, local.json n'en garde qu'une version chiffrée : une copie du dossier (sauvegarde, dossier synchronisé, envoi) ne laisse rien lire. Sur un autre ordinateur, il faudra les saisir à nouveau. Sur macOS, après une mise à jour, le système peut demander l'accès au trousseau : répondez « Toujours autoriser »."
+  en: "In the keyring, local.json only keeps an encrypted copy: a copy of the folder (backup, synced folder, sending it) lets nothing be read. On another computer, they will have to be entered again. On macOS, after an update, the system may ask for access to the keyring: answer \"Always Allow\"."
+secrets.help_no_keyring:
+  fr: "Sur Linux, le trousseau est fourni par un service comme GNOME Keyring ou KWallet. Sans lui, les clés restent dans local.json, lisible par votre compte seulement."
+  en: "On Linux, the keyring comes from a service such as GNOME Keyring or KWallet. Without it, the keys stay in local.json, readable by your account only."
+secrets.now_keyring:
+  fr: "Clés rangées dans le trousseau."
+  en: "Keys moved to the keyring."
+secrets.now_file:
+  fr: "Clés remises dans local.json, en clair."
+  en: "Keys put back in local.json, in clear."
+secrets.moved:
+  fr: "Vos clés d'API et votre clé Enable Banking sont maintenant rangées dans le trousseau du système (Paramètres › Données)."
+  en: "Your API keys and your Enable Banking key are now kept in the system keyring (Settings › Data)."
 encryption.status_plain:
   fr: "Base non chiffrée"
   en: "Database not encrypted"
@@ -3447,6 +3540,15 @@ alerts.kind.missing_fx_rate:
 alerts.missing_fx_rate:
   fr: "Aucun taux de change pour %{currency} depuis le %{since} : les montants en %{currency} comptent pour zéro. Activez la mise à jour automatique des cours, ou vérifiez que la Banque centrale européenne publie cette devise"
   en: "No exchange rate for %{currency} since %{since}: amounts in %{currency} count for zero. Turn on automatic price updates, or check that the European Central Bank publishes this currency"
+alerts.kind.eb_expiry:
+  fr: "Autorisation Enable Banking bientôt échue"
+  en: "Enable Banking authorisation ending soon"
+alerts.eb_expiry:
+  fr: "L'autorisation de synchronisation de %{bank} prend fin le %{date} (dans %{days} j). Renouvelez-la depuis la page d'un de ses comptes"
+  en: "The sync authorisation of %{bank} ends on %{date} (in %{days} days). Renew it from the page of one of its accounts"
+alerts.eb_expired:
+  fr: "L'autorisation de synchronisation de %{bank} a pris fin le %{date}. Reconnectez la banque depuis la page d'un de ses comptes"
+  en: "The sync authorisation of %{bank} ended on %{date}. Connect the bank again from the page of one of its accounts"
 import.other_currency:
   fr: "Mouvements dans une autre devise que celle du compte (%{account}) : %{list}. Ils sont gardés dans leur devise et convertis dans les totaux, mais le solde du relevé serait enregistré en %{account}. Vérifiez que c'est le bon compte."
   en: "Transactions in another currency than the account's (%{account}): %{list}. They keep their currency and are converted in the totals, but the statement's balance would be recorded in %{account}. Check that this is the right account."
@@ -3456,3 +3558,315 @@ projection.tax_note:
 assets.tax_note:
   fr: "Plus-values avant impôts : la fiscalité n'est pas prise en compte."
   en: "Gains before taxes: taxation is not taken into account."
+
+# --- Enable Banking (RUST/27) ---------------------------------------------
+bank_sync.title:
+  fr: "Synchronisation bancaire"
+  en: "Bank sync"
+bank_sync.intro:
+  fr: "Paraige peut lire les mouvements et les soldes de vos comptes directement auprès de votre banque, par Enable Banking (accès en lecture seule, DSP2). Vous utilisez votre propre application Enable Banking : son identifiant et sa clé privée restent sur cet ordinateur, dans local.json, jamais dans la base."
+  en: "Paraige can read the transactions and balances of your accounts directly from your bank, through Enable Banking (read-only access, PSD2). You use your own Enable Banking application: its identifier and private key stay on this computer, in local.json, never in the database."
+bank_sync.privacy:
+  fr: "Pendant une synchronisation, vos comptes, soldes et mouvements transitent par Enable Banking (prestataire agréé) entre votre banque et Paraige. Rien n'est envoyé ailleurs."
+  en: "During a synchronisation, your accounts, balances and transactions go through Enable Banking (a licensed provider) between your bank and Paraige. Nothing is sent anywhere else."
+bank_sync.enable:
+  fr: "Activer la synchronisation bancaire"
+  en: "Enable bank sync"
+bank_sync.application:
+  fr: "Application Enable Banking"
+  en: "Enable Banking application"
+bank_sync.application_id:
+  fr: "Identifiant de l'application"
+  en: "Application ID"
+bank_sync.choose_key:
+  fr: "Choisir la clé privée…"
+  en: "Choose the private key…"
+bank_sync.key_chosen:
+  fr: "Clé choisie : %{name} (à enregistrer)"
+  en: "Key chosen: %{name} (not saved yet)"
+bank_sync.key_saved:
+  fr: "Clé enregistrée dans local.json"
+  en: "Key saved in local.json"
+bank_sync.key_saved_keyring:
+  fr: "Clé enregistrée dans le trousseau"
+  en: "Key saved in the keyring"
+bank_sync.key_file_left:
+  fr: "Le fichier %{name} est encore sur le disque (%{folder}). Avec lui et votre autorisation en cours, on peut lire vos comptes. Paraige n'en a plus besoin."
+  en: "The file %{name} is still on the disk (%{folder}). With it and your current authorisation, one can read your accounts. Paraige no longer needs it."
+bank_sync.key_file_copy:
+  fr: "Pour pouvoir la réimporter (autre ordinateur), rangez d'abord une copie dans un gestionnaire de mots de passe. Sinon, une nouvelle clé se génère dans le Control Panel."
+  en: "To be able to import it again (another computer), first keep a copy in a password manager. Otherwise, a new key can be generated in the Control Panel."
+bank_sync.key_file_delete:
+  fr: "Supprimer le fichier"
+  en: "Delete the file"
+bank_sync.key_file_confirm:
+  fr: "Supprimer définitivement %{name} ? Il ne passe pas par la corbeille."
+  en: "Delete %{name} for good? It does not go to the trash."
+bank_sync.key_file_deleted:
+  fr: "Fichier de la clé supprimé."
+  en: "Key file deleted."
+bank_sync.key_missing:
+  fr: "Aucune clé"
+  en: "No key"
+bank_sync.not_a_key:
+  fr: "Ce fichier n'est pas une clé privée PEM."
+  en: "This file is not a PEM private key."
+bank_sync.redirect_url:
+  fr: "Adresse de retour"
+  en: "Redirect address"
+bank_sync.redirect_help:
+  fr: "Déclarez-la telle quelle dans l'application Enable Banking. Production : https://localhost:9999/callback (HTTPS exigé). À la fin de l'autorisation, le navigateur affichera alors une page d'erreur : c'est normal, son adresse contient le code à coller dans Paraige. Sandbox : http://localhost:9999/callback, le navigateur revient dans Paraige tout seul."
+  en: "Register it as is in the Enable Banking application. Production: https://localhost:9999/callback (HTTPS required). At the end of the authorisation, the browser then shows an error page: this is expected, its address holds the code to paste into Paraige. Sandbox: http://localhost:9999/callback, the browser comes back to Paraige by itself."
+bank_sync.test:
+  fr: "Tester"
+  en: "Test"
+bank_sync.sandbox:
+  fr: "Application sandbox"
+  en: "Sandbox application"
+bank_sync.production:
+  fr: "Application de production"
+  en: "Production application"
+bank_sync.active:
+  fr: "active"
+  en: "active"
+bank_sync.inactive:
+  fr: "inactive (à activer dans le Control Panel)"
+  en: "inactive (activate it in the Control Panel)"
+bank_sync.redirect_ok:
+  fr: "Adresse de retour déclarée."
+  en: "Redirect address registered."
+bank_sync.redirect_missing:
+  fr: "Adresse de retour non déclarée (déclarées : %{urls})."
+  en: "Redirect address not registered (registered: %{urls})."
+bank_sync.redirect_refused:
+  fr: "Enable Banking refuse l'adresse de retour réglée dans Paraige : %{url}. Elle n'est pas déclarée dans votre application."
+  en: "Enable Banking refuses the redirect address set in Paraige: %{url}. It is not registered in your application."
+bank_sync.redirect_declared:
+  fr: "Adresses déclarées dans l'application : %{urls}"
+  en: "Addresses registered in the application: %{urls}"
+bank_sync.redirect_none_declared:
+  fr: "L'application n'a aucune adresse de retour déclarée."
+  en: "The application has no redirect address registered."
+bank_sync.redirect_refused_help:
+  fr: "Les deux doivent être identiques, caractère pour caractère : https ou http, port, chemin, barre finale. Utilisez une adresse déclarée, ou déclarez celle de Paraige dans le Control Panel (votre application, Redirect URLs) puis recommencez."
+  en: "Both must be identical, character for character: https or http, port, path, trailing slash. Use a registered address, or register Paraige's in the Control Panel (your application, Redirect URLs) and start again."
+bank_sync.redirect_use:
+  fr: "Utiliser %{url}"
+  en: "Use %{url}"
+bank_sync.not_configured:
+  fr: "Configurez d'abord votre application Enable Banking dans Paramètres › Synchronisation bancaire."
+  en: "First configure your Enable Banking application in Settings › Bank sync."
+bank_sync.no_bank:
+  fr: "Choisissez d'abord la banque de ce compte."
+  en: "First choose this account's bank."
+bank_sync.link_title:
+  fr: "Relier à Enable Banking"
+  en: "Link to Enable Banking"
+bank_sync.link_intro:
+  fr: "Banque dans Paraige : %{bank}"
+  en: "Bank in Paraige: %{bank}"
+bank_sync.choose_bank_help:
+  fr: "Choisissez la banque correspondante chez Enable Banking (son nom peut différer de « %{bank} »). Ce choix est retenu pour les autres comptes de la banque."
+  en: "Choose the matching bank at Enable Banking (its name may differ from \"%{bank}\"). The choice is kept for the bank's other accounts."
+bank_sync.country:
+  fr: "Pays"
+  en: "Country"
+bank_sync.eb_bank:
+  fr: "Banque chez Enable Banking"
+  en: "Bank at Enable Banking"
+bank_sync.loading_banks:
+  fr: "Chargement des banques…"
+  en: "Loading the banks…"
+bank_sync.connect:
+  fr: "Se connecter à la banque"
+  en: "Connect to the bank"
+bank_sync.waiting:
+  fr: "Autorisez l'accès dans la page de votre banque, ouverte dans le navigateur."
+  en: "Authorise the access in your bank's page, opened in the browser."
+bank_sync.waiting_help:
+  fr: "Paraige reprend la main dès que la banque répond (10 minutes au plus)."
+  en: "Paraige takes over as soon as the bank answers (10 minutes at most)."
+bank_sync.reopen:
+  fr: "Rouvrir la page"
+  en: "Open the page again"
+bank_sync.loading_accounts:
+  fr: "Chargement des comptes de la banque…"
+  en: "Loading the bank's accounts…"
+bank_sync.associate_help:
+  fr: "La banque donne accès à ces comptes. Reliez chacun à un compte de Paraige, ou ignorez-le (ceux de vos proches par exemple)."
+  en: "The bank gives access to these accounts. Link each one to a Paraige account, or ignore it (your relatives' accounts for instance)."
+bank_sync.ignore:
+  fr: "Ignorer"
+  en: "Ignore"
+bank_sync.same_account_twice:
+  fr: "Un compte de Paraige ne peut être relié qu'une fois."
+  en: "A Paraige account can only be linked once."
+bank_sync.bank_missing:
+  fr: "La banque Enable Banking n'est pas enregistrée : recommencez."
+  en: "The Enable Banking bank is not saved: try again."
+bank_sync.link_and_sync:
+  fr: "Relier et synchroniser"
+  en: "Link and synchronise"
+bank_sync.not_linked:
+  fr: "Ce compte n'est pas relié à sa banque."
+  en: "This account is not linked to its bank."
+bank_sync.link:
+  fr: "Relier à Enable Banking"
+  en: "Link to Enable Banking"
+bank_sync.linked_to:
+  fr: "Relié à %{bank} · autorisation valable jusqu'au %{until}"
+  en: "Linked to %{bank} · authorisation valid until %{until}"
+bank_sync.linked_expired:
+  fr: "Relié à %{bank} · autorisation expirée, reconnectez-vous"
+  en: "Linked to %{bank} · authorisation expired, connect again"
+bank_sync.never_synced:
+  fr: "Jamais synchronisé"
+  en: "Never synchronised"
+bank_sync.last_sync:
+  fr: "Dernière synchronisation : %{when}"
+  en: "Last synchronisation: %{when}"
+bank_sync.sync:
+  fr: "Synchroniser"
+  en: "Synchronise"
+bank_sync.sync_all:
+  fr: "Synchroniser tout"
+  en: "Synchronise all"
+bank_sync.reconnect:
+  fr: "Reconnecter"
+  en: "Connect again"
+bank_sync.unlink:
+  fr: "Délier"
+  en: "Unlink"
+bank_sync.unlink_confirm_title:
+  fr: "Délier ce compte ?"
+  en: "Unlink this account?"
+bank_sync.unlink_confirm:
+  fr: "Les mouvements déjà importés restent. Si c'est le dernier compte relié de la banque, son autorisation est aussi fermée."
+  en: "The transactions already imported stay. If it is the bank's last linked account, its authorisation is closed too."
+bank_sync.synced:
+  fr: "%{account} : %{count} mouvement(s) importé(s)."
+  en: "%{account}: %{count} transaction(s) imported."
+bank_sync.probable_left:
+  fr: " %{count} doublon(s) probable(s) laissé(s) de côté."
+  en: " %{count} probable duplicate(s) left aside."
+bank_sync.failed:
+  fr: "%{account} : synchronisation impossible (%{reason})."
+  en: "%{account}: cannot synchronise (%{reason})."
+bank_sync.expired:
+  fr: "autorisation expirée, reconnectez la banque"
+  en: "authorisation expired, connect the bank again"
+bank_sync.renew:
+  fr: "Renouveler l'autorisation"
+  en: "Renew the authorisation"
+bank_sync.more_accounts:
+  fr: "Autoriser d'autres comptes"
+  en: "Authorise other accounts"
+bank_sync.more_accounts_help:
+  fr: "Un compte manque ? Demandez une nouvelle autorisation à la banque : les comptes déjà reliés le restent, l'ancienne autorisation est fermée."
+  en: "An account is missing? Ask the bank for a new authorisation: the accounts already linked stay linked, the previous authorisation is closed."
+bank_sync.balance_gap:
+  fr: " Solde de la banque retenu : %{balance} (écart de %{gap} avec les mouvements depuis le solde du %{since} : des mouvements manquent peut-être)."
+  en: " Bank balance kept: %{balance} (%{gap} off the transactions since the balance of %{since}: some transactions may be missing)."
+import.balance_gap:
+  fr: "Écart de %{gap} entre le solde du fichier et les mouvements depuis le solde du %{since} : le solde du fichier sera retenu, des mouvements manquent peut-être."
+  en: "Gap of %{gap} between the file's balance and the transactions since the balance of %{since}: the file's balance will be kept, some transactions may be missing."
+bank_sync.paste_help:
+  fr: "Rien ne se passe après l'autorisation ? Collez ici l'adresse affichée par le navigateur (elle contient « code= »)."
+  en: "Nothing happens after the authorisation? Paste here the address shown by the browser (it contains \"code=\")."
+bank_sync.paste_submit:
+  fr: "Valider"
+  en: "Confirm"
+bank_sync.paste_empty:
+  fr: "Collez l'adresse affichée par le navigateur."
+  en: "Paste the address shown by the browser."
+bank_sync.paste_refused:
+  fr: "La banque a refusé l'autorisation : recommencez."
+  en: "The bank refused the authorisation: try again."
+bank_sync.paste_other_state:
+  fr: "Cette adresse vient d'une autre demande d'autorisation : utilisez celle de la dernière."
+  en: "This address comes from another authorisation request: use the one of the latest."
+bank_sync.paste_no_code:
+  fr: "Aucun code dans cette adresse."
+  en: "No code in this address."
+bank_sync.manual_1:
+  fr: "1. Validez l'accès chez la banque. Le navigateur affiche ensuite une page d'erreur (« connexion sécurisée impossible » ou « impossible de se connecter ») : c'est normal."
+  en: "1. Authorise the access at the bank. The browser then shows an error page (\"cannot provide a secure connection\" or \"unable to connect\"): this is expected."
+bank_sync.manual_2:
+  fr: "2. Copiez l'adresse de cette page, dans la barre d'adresse (Cmd+L puis Cmd+C sur Mac, Ctrl+L puis Ctrl+C ailleurs) : elle commence par https://localhost et contient « code= »."
+  en: "2. Copy the address of this page, in the address bar (Cmd+L then Cmd+C on a Mac, Ctrl+L then Ctrl+C elsewhere): it starts with https://localhost and contains \"code=\"."
+bank_sync.manual_3:
+  fr: "3. Collez-la ci-dessous et validez. Le code ne sert qu'une fois et seulement avec votre clé : rien d'autre ne quitte votre ordinateur."
+  en: "3. Paste it below and confirm. The code works only once and only with your key: nothing else leaves your computer."
+bank_sync.no_accounts:
+  fr: "La banque n'a donné accès à aucun compte. Avec une application de production en mode restreint, seuls les comptes reliés dans le Control Panel d'Enable Banking (« Activate by linking accounts ») sont lisibles : reliez-y d'abord les comptes à suivre, puis recommencez."
+  en: "The bank gave access to no account. With a production application in restricted mode, only the accounts linked in the Enable Banking Control Panel (\"Activate by linking accounts\") can be read: link the accounts to follow there first, then try again."
+bank_sync.guide_title:
+  fr: "Mise en place"
+  en: "Setting up"
+bank_sync.guide_1:
+  fr: "Créez un compte gratuit sur le Control Panel d'Enable Banking (connexion par un lien reçu par e-mail)."
+  en: "Create a free account on the Enable Banking Control Panel (sign-in through a link received by e-mail)."
+bank_sync.guide_2:
+  fr: "Dans « API applications », enregistrez une application : environnement Production, adresse de retour https://localhost:9999/callback. Téléchargez la clé privée (.pem) : son nom de fichier est l'identifiant de l'application."
+  en: "In \"API applications\", register an application: Production environment, redirect URL https://localhost:9999/callback. Download the private key (.pem): its file name is the application's identifier."
+bank_sync.guide_3:
+  fr: "Activez l'application avec « Activate by linking accounts », en reliant tous les comptes à suivre (courant, livrets…) : seuls ceux-là seront lisibles. N'utilisez pas « Request activation » : c'est l'activation complète, réservée aux entreprises sous contrat. L'usage personnel est gratuit."
+  en: "Activate the application with \"Activate by linking accounts\", linking every account to follow (checking, savings…): only those can be read. Do not use \"Request activation\": it is the full activation, for companies under contract. Personal use is free."
+bank_sync.guide_4:
+  fr: "Ci-dessous : choisissez la clé (l'identifiant est repris de son nom), vérifiez l'adresse de retour, puis Enregistrer et Tester. Supprimez ensuite le fichier .pem : Paraige le propose."
+  en: "Below: choose the key (the identifier is taken from its name), check the redirect address, then Save and Test. Then delete the .pem file: Paraige offers to."
+bank_sync.guide_5:
+  fr: "Sur la page d'un compte : « Relier à Enable Banking ». Après la validation chez la banque, le navigateur affiche une page d'erreur : copiez son adresse et collez-la dans Paraige."
+  en: "On an account's page: \"Link to Enable Banking\". After the authorisation at the bank, the browser shows an error page: copy its address and paste it into Paraige."
+bank_sync.open_control_panel:
+  fr: "Ouvrir le Control Panel"
+  en: "Open the Control Panel"
+bank_sync.redirect_production:
+  fr: "Production (https://localhost)"
+  en: "Production (https://localhost)"
+bank_sync.redirect_sandbox:
+  fr: "Sandbox (http://localhost)"
+  en: "Sandbox (http://localhost)"
+# Assets held in an account (RUST/33-actifs-dans-un-compte.md)
+asset.account:
+  fr: "Compte"
+  en: "Account"
+asset.no_account:
+  fr: "Aucun (détenu hors compte)"
+  en: "None (held outside any account)"
+asset.account_help:
+  fr: "Le compte où cet actif est détenu : PEA, compte titres, plateforme crypto… Ce compte vaut alors la valeur de ses actifs, et le solde donné par la banque s'affiche à côté pour comparaison."
+  en: "The account holding this asset: a brokerage account, a crypto platform… That account is then worth the value of its assets, and the balance given by the bank is shown next to it for comparison."
+asset.attach:
+  fr: "Rattacher à un compte…"
+  en: "Attach to an account…"
+accounts.holds_assets:
+  fr: "Actifs"
+  en: "Assets"
+accounts.bank_gap:
+  fr: "Écart %{gap}"
+  en: "Gap %{gap}"
+accounts.assets_value:
+  fr: "Cours du jour"
+  en: "Today's prices"
+account_assets.title:
+  fr: "Actifs du compte"
+  en: "Assets in this account"
+account_assets.asset:
+  fr: "Actif"
+  en: "Asset"
+account_assets.none:
+  fr: "Ce compte titres ne contient encore aucun actif. Pour en rattacher un : sur la page de l'actif, « Modifier » › « Compte ». Le compte vaudra alors la valeur de ses actifs."
+  en: "This brokerage account holds no asset yet. To attach one: on the asset's page, “Edit” › “Account”. The account will then be worth the value of its assets."
+account_assets.bank:
+  fr: "Selon la banque, le %{date} : %{balance} ; ses actifs valaient ce jour-là %{holdings}. Écart : %{gap}."
+  en: "According to the bank, on %{date}: %{balance}; its assets were worth %{holdings} that day. Gap: %{gap}."
+account_assets.bank_same:
+  fr: "Selon la banque, le %{date} : %{balance}, comme ses actifs ce jour-là."
+  en: "According to the bank, on %{date}: %{balance}, like its assets that day."
+account_assets.no_bank:
+  fr: "Pas de solde de la banque pour comparer : il viendra d'un relevé, de la synchronisation, ou de « Ajouter un solde »."
+  en: "No balance from the bank to compare with: it comes from a statement, from bank sync, or from “Add a balance”."
+account_assets.help:
+  fr: "Ce compte vaut la valeur de ses actifs, aux derniers cours. Dans le patrimoine, ils comptent une seule fois, sous leur type (ETF, actions…) ; le solde de la banque n'est là que pour comparer. Un écart vient souvent d'espèces sur le compte, d'un achat pas encore saisi ou de cours d'un autre jour."
+  en: "This account is worth the value of its assets, at the latest prices. In your wealth they count once, under their type (ETF, stocks…); the bank's balance is only there to compare. A gap often comes from cash in the account, a purchase not entered yet, or prices of another day."

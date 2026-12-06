@@ -96,6 +96,8 @@ pub struct SettingsPage {
     _data: Subscription,
     /// About shows the result of the update check.
     _updates: Subscription,
+    /// Synchronisation bancaire (RUST/27).
+    bank_sync: Entity<super::settings_bank_sync::BankSyncSettings>,
 }
 
 /// Tabs of the Settings page, listed on the left.
@@ -106,21 +108,25 @@ pub enum SettingsTab {
     Appearance,
     Prices,
     Import,
+    BankSync,
     Alerts,
     Data,
     Assistant,
+    Help,
     About,
 }
 
 impl SettingsTab {
-    const ALL: [SettingsTab; 8] = [
+    const ALL: [SettingsTab; 10] = [
         SettingsTab::General,
         SettingsTab::Appearance,
         SettingsTab::Prices,
         SettingsTab::Import,
+        SettingsTab::BankSync,
         SettingsTab::Alerts,
         SettingsTab::Data,
         SettingsTab::Assistant,
+        SettingsTab::Help,
         SettingsTab::About,
     ];
 
@@ -130,9 +136,11 @@ impl SettingsTab {
             SettingsTab::Appearance => "settings.tab.appearance",
             SettingsTab::Prices => "settings.tab.prices",
             SettingsTab::Import => "settings.tab.import",
+            SettingsTab::BankSync => "settings.tab.bank_sync",
             SettingsTab::Alerts => "settings.tab.alerts",
             SettingsTab::Data => "settings.tab.data",
             SettingsTab::Assistant => "settings.tab.assistant",
+            SettingsTab::Help => "settings.tab.help",
             SettingsTab::About => "settings.tab.about",
         }
     }
@@ -143,9 +151,11 @@ impl SettingsTab {
             SettingsTab::Appearance => IconName::Palette,
             SettingsTab::Prices => IconName::RefreshCw,
             SettingsTab::Import => IconName::Upload,
+            SettingsTab::BankSync => IconName::Landmark,
             SettingsTab::Alerts => IconName::Bell,
             SettingsTab::Data => IconName::HardDrive,
             SettingsTab::Assistant => IconName::Bot,
+            SettingsTab::Help => IconName::BookOpen,
             SettingsTab::About => IconName::Info,
         }
     }
@@ -202,6 +212,7 @@ impl SettingsPage {
             _currency: currency_changed,
             _data: cx.observe_global::<AppData>(|_, cx| cx.notify()),
             _updates: cx.observe_global::<crate::update_check::UpdateState>(|_, cx| cx.notify()),
+            bank_sync: cx.new(|cx| super::settings_bank_sync::BankSyncSettings::new(window, cx)),
         }
     }
 
@@ -570,10 +581,7 @@ impl Render for SettingsPage {
                 std::fs::metadata(name).ok().map(|m| m.len())
             })
             .sum();
-        let counts = format!(
-            "{counts} · {} Mo",
-            format::decimal(Decimal::from(bytes) / Decimal::from(1_048_576), 1, locale)
-        );
+        let counts = format!("{counts} · {}", format::megabytes(bytes, locale));
         let load = rust_i18n::t!(
             "settings.last_load",
             ms = data
@@ -638,11 +646,11 @@ impl Render for SettingsPage {
                                 .min_w_0()
                                 .truncate()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(path.display().to_string()),
+                                .child(crate::paths::shown(&path)),
                         )
                         .child(
                             Button::new("reveal-db")
-                                .label(tr("settings.reveal"))
+                                .label(tr(reveal_key()))
                                 .icon(IconName::FolderOpen)
                                 .small()
                                 .on_click(move |_, _, cx| cx.reveal_path(&reveal_path)),
@@ -669,13 +677,16 @@ impl Render for SettingsPage {
             SettingsTab::Appearance => v_flex().gap_4().child(appearance).child(sidebar),
             SettingsTab::Prices => v_flex().gap_4().child(prices),
             SettingsTab::Import => v_flex().gap_4().child(import_card(&settings, cx)),
+            SettingsTab::BankSync => v_flex().gap_4().child(self.bank_sync.clone()),
             SettingsTab::Alerts => v_flex().gap_4().child(alerts_card(&settings, cx)),
             SettingsTab::Data => v_flex()
                 .gap_4()
                 .child(backups_card(&settings, &path, cx))
                 .child(super::settings_encryption::encryption_card(cx))
+                .child(super::settings_secrets::secrets_card(cx))
                 .child(data_card),
             SettingsTab::Assistant => v_flex().gap_4().child(assistant_card(&settings, &path, cx)),
+            SettingsTab::Help => v_flex().gap_4().child(help_card(cx)),
             SettingsTab::About => v_flex()
                 .gap_4()
                 .child(about_card(&path, cx))
@@ -727,10 +738,7 @@ fn mcp_last_access(
     let at: jiff::Timestamp = note.get("at")?.as_str()?.parse().ok()?;
     let when = at
         .to_zoned_datetime(jiff::tz::TimeZone::system())
-        .strftime(match locale {
-            paraige_core::settings::Locale::Fr => "%d/%m/%Y %H:%M",
-            paraige_core::settings::Locale::En => "%Y-%m-%d %H:%M",
-        })
+        .strftime(paraige_core::format::date_time_pattern(locale))
         .to_string();
     Some(
         rust_i18n::t!(
@@ -848,6 +856,71 @@ fn assistant_card(
 }
 
 /// About (RUST/25 §4): version, where the data and the logs are.
+/// The online documentation (RUST/31), and where to report a problem.
+const DOCS_URL: &str = "https://paraige.github.io/docs/";
+const ISSUES_URL: &str = "https://github.com/paraige/paraige/issues";
+
+/// A page of the online documentation (`""` for its home), in the language of the app: the
+/// site reads `?lang=`.
+fn docs_url(page: &str, cx: &App) -> String {
+    let lang = app_state::settings(cx).locale.code();
+    format!("{DOCS_URL}{page}?lang={lang}")
+}
+
+/// Help: the detailed guide on the website, its FAQ, and GitHub to report a problem.
+fn help_card(cx: &App) -> Div {
+    let note = |key: &'static str| {
+        div()
+            .text_sm()
+            .text_color(cx.theme().muted_foreground)
+            .child(tr(key))
+    };
+    layout::card(
+        cx,
+        Some(tr("settings.tab.help")),
+        v_flex()
+            .gap_4()
+            .child(div().text_sm().child(tr("help.intro")))
+            .child(
+                h_flex().gap_2().child(
+                    Button::new("help-guide")
+                        .label(tr("help.guide"))
+                        .icon(IconName::BookOpen)
+                        .primary()
+                        .on_click(|_, _, cx| cx.open_url(&docs_url("", cx))),
+                ),
+            )
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(
+                        h_flex().child(
+                            Button::new("help-faq")
+                                .label(tr("help.faq"))
+                                .icon(IconName::ExternalLink)
+                                .small()
+                                .on_click(|_, _, cx| cx.open_url(&docs_url("faq.html", cx))),
+                        ),
+                    )
+                    .child(note("help.faq_help")),
+            )
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(
+                        h_flex().child(
+                            Button::new("help-report")
+                                .label(tr("help.report"))
+                                .icon(IconName::Github)
+                                .small()
+                                .on_click(|_, _, cx| cx.open_url(ISSUES_URL)),
+                        ),
+                    )
+                    .child(note("help.report_help")),
+            ),
+    )
+}
+
 fn about_card(db_path: &std::path::Path, cx: &App) -> Div {
     let data_dir = db_path
         .parent()
@@ -855,7 +928,7 @@ fn about_card(db_path: &std::path::Path, cx: &App) -> Div {
         .unwrap_or_default();
     let logs = crate::logging::logs_dir(db_path);
     let folder_row = |id: &'static str, label: SharedString, dir: std::path::PathBuf| {
-        let shown = dir.display().to_string();
+        let shown = crate::paths::shown(&dir);
         h_flex()
             .gap_3()
             .text_sm()
@@ -997,6 +1070,17 @@ fn update_card(settings: &paraige_core::settings::Settings, cx: &App) -> Div {
 
 /// Backups (RUST/25): automatic daily backup, how many are kept, by hand, restore, the last
 /// ones.
+/// "Afficher dans le Finder", named after the file manager of each system.
+fn reveal_key() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "settings.reveal"
+    } else if cfg!(target_os = "windows") {
+        "settings.reveal_windows"
+    } else {
+        "settings.reveal_linux"
+    }
+}
+
 fn backups_card(
     settings: &paraige_core::settings::Settings,
     db_path: &std::path::Path,
@@ -1013,7 +1097,7 @@ fn backups_card(
         jiff::Timestamp::try_from(time)
             .map(|ts| {
                 ts.to_zoned_datetime(jiff::tz::TimeZone::system())
-                    .strftime("%d/%m/%Y %H:%M")
+                    .strftime(format::date_time_pattern(locale))
                     .to_string()
             })
             .unwrap_or_default()
@@ -1023,7 +1107,7 @@ fn backups_card(
             "backup.last",
             date = ts
                 .to_zoned_datetime(jiff::tz::TimeZone::system())
-                .strftime("%d/%m/%Y %H:%M")
+                .strftime(format::date_time_pattern(locale))
                 .to_string()
         )
         .into_owned(),
@@ -1031,11 +1115,7 @@ fn backups_card(
     };
     let mut recent = v_flex().gap_0p5();
     for file in backup::list_backups(&dir).into_iter().take(5) {
-        let size = format::decimal(
-            Decimal::from(file.bytes) / Decimal::from(1_048_576),
-            1,
-            locale,
-        );
+        let size = format::megabytes(file.bytes, locale);
         recent = recent.child(
             h_flex()
                 .gap_3()
@@ -1052,7 +1132,7 @@ fn backups_card(
                         .flex()
                         .justify_end()
                         .text_color(cx.theme().muted_foreground)
-                        .child(format!("{size} Mo")),
+                        .child(size),
                 ),
         );
     }
@@ -1177,6 +1257,16 @@ fn alerts_card(settings: &paraige_core::settings::Settings, cx: &App) -> Div {
             app_state::save_settings(settings, cx);
         },
     );
+    let eb_days = filters::segmented(
+        "alerts-eb-days",
+        days([7, 15, 30, 45]),
+        settings.alerts_eb_expiry_days,
+        |days, _, cx| {
+            let mut settings = app_state::settings(cx).clone();
+            settings.alerts_eb_expiry_days = *days;
+            app_state::save_settings(settings, cx);
+        },
+    );
     let threshold = |label: SharedString, control: Div| {
         h_flex()
             .gap_3()
@@ -1191,7 +1281,8 @@ fn alerts_card(settings: &paraige_core::settings::Settings, cx: &App) -> Div {
             .gap_3()
             .child(kinds)
             .child(threshold(tr("settings.alerts_price_days"), price_days))
-            .child(threshold(tr("settings.alerts_balance_days"), balance_days)),
+            .child(threshold(tr("settings.alerts_balance_days"), balance_days))
+            .child(threshold(tr("settings.alerts_eb_days"), eb_days)),
     )
 }
 

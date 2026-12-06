@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use crate::enable_banking::{EbBank, EbLink};
 use crate::ids::{AccountId, AssetId, BankId, CategoryId, LoanId, OwnerId, TxId};
 use crate::model::{
     Account, Asset, AssetType, BalancePoint, Bank, Budget, Category, CategoryRule, CsvFormatRecord,
@@ -37,6 +38,8 @@ pub struct SnapshotParts {
     pub import_batches: Vec<ImportBatch>,
     pub fetch_statuses: Vec<FetchStatus>,
     pub fx_rates: Vec<FxRate>,
+    pub eb_banks: Vec<EbBank>,
+    pub eb_links: Vec<EbLink>,
     pub settings: Settings,
 }
 
@@ -71,6 +74,10 @@ pub struct Snapshot {
     pub csv_formats: Vec<CsvFormatRecord>,
     /// Most recent first.
     pub import_batches: Vec<ImportBatch>,
+    /// Enable Banking (RUST/27): banks linked, sorted by bank id.
+    pub eb_banks: Vec<EbBank>,
+    /// Enable Banking: accounts linked, sorted by account id.
+    pub eb_links: Vec<EbLink>,
     pub settings: Settings,
     /// Last automatic price update, per asset.
     fetch_statuses: HashMap<AssetId, FetchStatus>,
@@ -119,6 +126,8 @@ impl Snapshot {
             mut import_batches,
             fetch_statuses,
             fx_rates,
+            mut eb_banks,
+            mut eb_links,
             settings,
         } = parts;
 
@@ -142,6 +151,8 @@ impl Snapshot {
         holiday_links.sort_by_key(|link| (link.holiday_id, link.tx_id));
         csv_formats.sort_by(|a, b| (a.bank_id, &a.format_id).cmp(&(b.bank_id, &b.format_id)));
         import_batches.sort_by(|a, b| b.imported_at.cmp(&a.imported_at).then(b.id.cmp(&a.id)));
+        eb_banks.sort_by_key(|bank| bank.bank_id);
+        eb_links.sort_by_key(|link| link.account_id);
 
         let quotes = group_quotes(&prices, &settings.reference_currency);
         let (prices, other_prices) = group_eur_prices(prices);
@@ -171,6 +182,8 @@ impl Snapshot {
             holiday_links,
             csv_formats,
             import_batches,
+            eb_banks,
+            eb_links,
             settings,
             fetch_statuses: fetch_statuses
                 .into_iter()
@@ -192,6 +205,16 @@ impl Snapshot {
         self.bank_index.get(&id).map(|&index| &self.banks[index])
     }
 
+    /// Enable Banking link of a bank.
+    pub fn eb_bank(&self, id: BankId) -> Option<&EbBank> {
+        self.eb_banks.iter().find(|bank| bank.bank_id == id)
+    }
+
+    /// Enable Banking link of an account.
+    pub fn eb_link(&self, id: AccountId) -> Option<&EbLink> {
+        self.eb_links.iter().find(|link| link.account_id == id)
+    }
+
     pub fn account(&self, id: AccountId) -> Option<&Account> {
         self.account_index
             .get(&id)
@@ -206,6 +229,19 @@ impl Snapshot {
 
     pub fn asset(&self, id: AssetId) -> Option<&Asset> {
         self.asset_index.get(&id).map(|&index| &self.assets[index])
+    }
+
+    /// Assets held in the account (RUST/33), by label.
+    pub fn assets_in(&self, account_id: AccountId) -> impl Iterator<Item = &Asset> {
+        self.assets
+            .iter()
+            .filter(move |asset| asset.account_id == Some(account_id))
+    }
+
+    /// The account holds assets: it is worth their value, and its balance is only shown next to
+    /// it (RUST/33).
+    pub fn holds_assets(&self, account_id: AccountId) -> bool {
+        self.assets_in(account_id).next().is_some()
     }
 
     /// Result of the last automatic price update of an asset (None: never tried).

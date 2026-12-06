@@ -345,6 +345,35 @@ impl std::fmt::Display for UnsealError {
 
 impl std::error::Error for UnsealError {}
 
+/// Seals bytes with a key (the secrets of `local.json`): nonce and sealed data, in Base64.
+pub(crate) fn seal_bytes(key: &DataKey, plain: &[u8]) -> anyhow::Result<(String, String)> {
+    let mut nonce = [0u8; 24];
+    getrandom::getrandom(&mut nonce).map_err(|error| anyhow!("no random source: {error}"))?;
+    let cipher = XChaCha20Poly1305::new(key.0.as_ref().into());
+    let sealed = cipher
+        .encrypt(XNonce::from_slice(&nonce), plain)
+        .map_err(|_| anyhow!("sealing failed"))?;
+    Ok((BASE64.encode(&nonce), BASE64.encode(&sealed)))
+}
+
+/// The bytes sealed by `seal_bytes`, if `key` is the one they were sealed with.
+pub(crate) fn open_bytes(
+    key: &DataKey,
+    nonce: &str,
+    sealed: &str,
+) -> anyhow::Result<Zeroizing<Vec<u8>>> {
+    let nonce = BASE64.decode(nonce.as_bytes()).context("bad nonce")?;
+    let sealed = BASE64.decode(sealed.as_bytes()).context("bad data")?;
+    if nonce.len() != 24 {
+        bail!("bad nonce");
+    }
+    let cipher = XChaCha20Poly1305::new(key.0.as_ref().into());
+    cipher
+        .decrypt(XNonce::from_slice(&nonce), sealed.as_slice())
+        .map(Zeroizing::new)
+        .map_err(|_| anyhow!("wrong key or damaged data"))
+}
+
 // ---------------------------------------------------------------------------------------------
 // Keyring
 

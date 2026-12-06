@@ -54,7 +54,12 @@ impl Render for AdminOwnersPage {
                     count(usage.loans),
                     div()
                         .text_color(cx.theme().muted_foreground)
-                        .child(owner.created_at.strftime("%d/%m/%Y").to_string())
+                        .child(
+                            owner
+                                .created_at
+                                .strftime(paraige_core::format::date_pattern(crate::ui::locale(cx)))
+                                .to_string(),
+                        )
                         .into_any_element(),
                 ]
             })

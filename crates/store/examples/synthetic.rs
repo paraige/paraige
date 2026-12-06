@@ -203,6 +203,7 @@ fn main() -> anyhow::Result<()> {
                     price_source: PriceSource::Manual,
                     source_code: None,
                     fine_weight_g: None,
+                    account_id: None,
                 },
             )
         })?;

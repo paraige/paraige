@@ -57,6 +57,8 @@ fn every_tool_answers() {
         let name = definition["name"].as_str().unwrap();
         let answer = run(name, args(name), false);
         assert!(answer.is_ok(), "{name}: {answer:?}");
+        // MCP structured content must be an object, never an array.
+        assert!(answer.unwrap().is_object(), "{name}: not an object");
         // Every schema is an object with properties.
         assert_eq!(definition["inputSchema"]["type"], "object", "{name}");
     }

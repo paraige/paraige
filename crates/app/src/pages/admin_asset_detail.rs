@@ -26,7 +26,7 @@ use paraige_core::{Date, Decimal, Money, dates, decimal, format};
 use crate::app_state::{self, AppData, ViewKey};
 use crate::i18n::tr;
 use crate::nav::Route;
-use crate::pages::admin_forms::{AssetForm, TradeForm, delete_button, picked_date};
+use crate::pages::admin_forms::{AssetForm, TradeForm, date_input, delete_button, picked_date};
 use crate::price_fetcher;
 use crate::ui::forms::{self, ChoiceSelect, owners_label};
 use crate::ui::mini_table::{mini_table, num_col, text_col};
@@ -67,12 +67,9 @@ impl AdminAssetDetailPage {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let price_date = cx.new(|cx| {
-            let mut state = DatePickerState::new(window, cx).date_format("%d/%m/%Y");
-            state.set_date(dates::today(), window, cx);
-            state
-        });
-        let price_amount = cx.new(|cx| InputState::new(window, cx).placeholder("1 234,56"));
+        let price_date = date_input(Some(dates::today()), window, cx);
+        let example = format::amount_example(locale(cx));
+        let price_amount = cx.new(|cx| InputState::new(window, cx).placeholder(example));
         let usual = assets_admin::usual_currency(&app_state::data(cx).snapshot, asset_id);
         let price_currency = forms::currency_select(&usual, window, cx);
         let prices = price_table(cx.entity().downgrade(), window, cx);
@@ -659,6 +656,7 @@ impl Render for AdminAssetDetailPage {
                     .text_color(cx.theme().muted_foreground)
                     .child(asset.code.clone()),
             )
+            .children(account_info(&asset, &snapshot, cx))
             .child(div().flex_1())
             .child(owner_filter);
         if let Some(reason) = reason {
@@ -686,6 +684,49 @@ impl Render for AdminAssetDetailPage {
                 .child(chart)
                 .child(layout::grid2_weighted(window, trades, prices, 3., 2.)),
         )
+    }
+}
+
+/// "Compte : PEA Thomas - BoursoBank" (a link to the account), or "Rattacher à un compte…" for
+/// an asset that can be held in one (RUST/33).
+fn account_info(asset: &Asset, snapshot: &Snapshot, cx: &App) -> Option<AnyElement> {
+    let muted = cx.theme().muted_foreground;
+    match asset
+        .account_id
+        .filter(|id| snapshot.account(*id).is_some())
+    {
+        Some(id) => Some(
+            h_flex()
+                .gap_1()
+                .text_sm()
+                .child(
+                    div()
+                        .text_color(muted)
+                        .child(format!("· {} :", tr("asset.account"))),
+                )
+                .child(values::link(
+                    "asset-account",
+                    snapshot.account_label(id),
+                    cx,
+                    move |_, _, cx| app_state::navigate_to(Route::AdminAccountDetail { id }, cx),
+                ))
+                .into_any_element(),
+        ),
+        None if asset.asset_type.can_be_in_account() => {
+            let asset_id = asset.id;
+            Some(
+                h_flex()
+                    .text_sm()
+                    .child(values::link(
+                        "asset-attach",
+                        tr("asset.attach"),
+                        cx,
+                        move |_, window, cx| AssetForm::open(Some(asset_id), window, cx),
+                    ))
+                    .into_any_element(),
+            )
+        }
+        None => None,
     }
 }
 

@@ -17,6 +17,7 @@ pub mod banks;
 pub mod budgets;
 pub mod categories;
 pub mod csv_formats;
+pub mod enable_banking;
 pub mod encryption;
 pub mod fetch_status;
 pub mod fx_rates;

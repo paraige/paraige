@@ -119,8 +119,30 @@ pub fn plan_import(
     output: &ParseOutput,
     mode: BalanceMode,
 ) -> ImportPlan {
+    plan_with_tolerance(s, account_id, output, mode, 0)
+}
+
+/// `plan_import`, with probable duplicates looked for up to `tolerance_days` away (closest
+/// date first).
+fn plan_with_tolerance(
+    s: &Snapshot,
+    account_id: AccountId,
+    output: &ParseOutput,
+    mode: BalanceMode,
+    tolerance_days: i64,
+) -> ImportPlan {
+    // Bank ids of the account (OFX FITID, Enable Banking entry_reference), with their amount.
+    let known_ids: HashMap<&str, i64> = s
+        .txs
+        .all()
+        .iter()
+        .filter(|tx| tx.account_id == account_id)
+        .filter_map(|tx| Some((tx.external_id.as_deref()?, tx.amount.cents())))
+        .collect();
     // A bank id given twice in the file (a bank's mistake): only the first one keeps it (it is
-    // unique per account in the database); the other is compared by its fingerprint.
+    // unique per account in the database); the other is compared by its fingerprint. An id
+    // already stored for another amount is another transaction (a bank reusing its ids): it is
+    // dropped too.
     let mut seen_ids: HashSet<&str> = HashSet::new();
     // A row without currency (no column, no default in the format) is in the account's.
     let account_currency = s
@@ -130,8 +152,9 @@ pub fn plan_import(
         .rows
         .iter()
         .map(|row| {
+            let reused = |id: &str| known_ids.get(id).is_some_and(|&c| c != row.amount.cents());
             let mut row = match row.external_id.as_deref() {
-                Some(id) if !seen_ids.insert(id) => ParsedRow {
+                Some(id) if !seen_ids.insert(id) || reused(id) => ParsedRow {
                     external_id: None,
                     ..row.clone()
                 },
@@ -144,19 +167,15 @@ pub fn plan_import(
         })
         .collect();
     let rows = &rows;
-    // Bank ids of the account (OFX FITID): a sure duplicate whatever the date or label.
-    let known_ids: HashSet<&str> = s
-        .txs
-        .all()
-        .iter()
-        .filter(|tx| tx.account_id == account_id)
-        .filter_map(|tx| tx.external_id.as_deref())
-        .collect();
-    // Transactions of the account over the dates of the file, by (date, amount).
+    // Transactions of the account over the dates of the file (plus the tolerance), by (date,
+    // amount).
     let mut existing: HashMap<(Date, i64), Vec<Existing>> = HashMap::new();
+    let days = |n: i64| jiff::Span::new().days(n);
     let first = rows.iter().map(|row| row.booking_date).min();
     let last = rows.iter().map(|row| row.booking_date).max();
     if let (Some(first), Some(last)) = (first, last) {
+        let first = first.checked_sub(days(tolerance_days)).unwrap_or(first);
+        let last = last.checked_add(days(tolerance_days)).unwrap_or(last);
         let end = last.tomorrow().unwrap_or(last);
         for tx in s.txs.range(first, end) {
             if tx.account_id == account_id {
@@ -186,8 +205,10 @@ pub fn plan_import(
         .iter()
         .zip(&fingerprints)
         .map(|(row, fingerprint)| {
+            // Ids stored for another amount were dropped above: a known id is the same
+            // transaction, whatever its date or label.
             let id = row.external_id.as_deref();
-            let known_id = id.is_some_and(|id| known_ids.contains(id));
+            let known_id = id.is_some_and(|id| known_ids.contains_key(id));
             let same_day = existing.get_mut(&(row.booking_date, row.amount.cents()));
             let position = same_day.as_ref().and_then(|txs| {
                 txs.iter()
@@ -201,7 +222,11 @@ pub fn plan_import(
             }
         })
         .collect();
-    // 2. The others: same date and amount as a transaction left over (another label).
+    // 2. The others: same amount as a transaction left over (another label), the same day or
+    //    up to `tolerance_days` away, the closest first.
+    let offsets: Vec<i64> = std::iter::once(0)
+        .chain((1..=tolerance_days).flat_map(|n| [-n, n]))
+        .collect();
     let probable: Vec<Option<TxId>> = rows
         .iter()
         .zip(&duplicates)
@@ -209,10 +234,13 @@ pub fn plan_import(
             if duplicate {
                 return None;
             }
-            existing
-                .get_mut(&(row.booking_date, row.amount.cents()))
-                .filter(|txs| !txs.is_empty())
-                .map(|txs| txs.remove(0).0)
+            offsets.iter().find_map(|&offset| {
+                let date = row.booking_date.checked_add(days(offset)).ok()?;
+                existing
+                    .get_mut(&(date, row.amount.cents()))
+                    .filter(|txs| !txs.is_empty())
+                    .map(|txs| txs.remove(0).0)
+            })
         })
         .collect();
 
@@ -273,6 +301,80 @@ pub fn plan_statement(s: &Snapshot, account_id: AccountId, statement: &Statement
     let mut plan = plan_import(s, account_id, &output, BalanceMode::LatestOnly);
     plan.balance_points = statement.ledger_balance.into_iter().collect();
     plan
+}
+
+/// What importing the transactions read through Enable Banking (RUST/27) would do: as for an OFX
+/// statement, with probable duplicates looked for up to 3 days away (a CSV may have stored the
+/// value date or a date taken from the label, the API gives the booking date).
+pub fn plan_bank_statement(
+    s: &Snapshot,
+    account_id: AccountId,
+    statement: &Statement,
+) -> ImportPlan {
+    let mut plan = plan_with_tolerance(
+        s,
+        account_id,
+        &statement.output,
+        BalanceMode::LatestOnly,
+        crate::enable_banking::DATE_TOLERANCE_DAYS,
+    );
+    plan.balance_points = statement.ledger_balance.into_iter().collect();
+    plan
+}
+
+/// A balance given by the bank compared with what the transactions give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BalanceGap {
+    /// Date of the previous balance the transactions are added to.
+    pub since: Date,
+    /// Previous balance + the transactions booked after it, up to the new balance's date.
+    pub expected: Money,
+    /// New balance - expected (zero: consistent).
+    pub gap: Money,
+}
+
+/// Compares a balance read from the bank (statement, CSV, Enable Banking) with the previous
+/// balance of the account plus the transactions booked after it, up to the balance's date
+/// (`new_rows`: those about to be imported). Only informative: the balance given by the bank
+/// stays the truth (the balances of an account are its balance points, never a sum of its
+/// transactions), and a gap often only means that some transactions were not imported. None
+/// without an earlier balance, or when a transaction is in another currency than the account.
+pub fn balance_gap<'a>(
+    s: &Snapshot,
+    account_id: AccountId,
+    balance: (Date, Money),
+    new_rows: impl IntoIterator<Item = &'a ParsedRow>,
+) -> Option<BalanceGap> {
+    let (date, amount) = balance;
+    let currency = &s.account(account_id)?.currency;
+    let previous = s
+        .balances_of(account_id)
+        .iter()
+        .rev()
+        .find(|point| point.date < date)?;
+    let after = |day: Date| day > previous.date && day <= date;
+    let mut expected = previous.amount;
+    let stored = s
+        .txs
+        .range(previous.date, crate::dates::add_days(date, 1))
+        .iter()
+        .filter(|tx| tx.account_id == account_id && after(tx.booking_date))
+        .map(|tx| (&tx.currency, tx.amount));
+    let new = new_rows
+        .into_iter()
+        .filter(|row| after(row.booking_date))
+        .map(|row| (&row.currency, row.amount));
+    for (tx_currency, tx_amount) in stored.chain(new) {
+        if tx_currency != currency {
+            return None;
+        }
+        expected += tx_amount;
+    }
+    Some(BalanceGap {
+        since: previous.date,
+        expected,
+        gap: amount - expected,
+    })
 }
 
 /// Balance points to store for a file, and the mode actually used (`Auto` resolved).
@@ -348,8 +450,39 @@ mod tests {
 
     use super::*;
     use crate::categorize::Reason;
-    use crate::model::MatchType;
+    use crate::model::{AccountType, MatchType};
     use crate::test_support::SnapshotBuilder;
+
+    #[test]
+    fn balance_gap_is_only_informative() {
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, AccountType::Checking)
+            .balance(1, date(2025, 3, 1), 100_000)
+            .tx(1, date(2025, 3, 1), -5_000, None)
+            .tx(1, date(2025, 3, 4), -2_000, None)
+            .tx(1, date(2025, 3, 12), -9_999, None)
+            .build();
+        let new = [row(6, 30_000, "Salaire", None)];
+        // 1 000 - 20 + 300 (the transaction of the 1st is in the previous balance).
+        let gap = balance_gap(&s, 1, (date(2025, 3, 10), Money::from_cents(128_000)), &new);
+        assert_eq!(
+            gap,
+            Some(BalanceGap {
+                since: date(2025, 3, 1),
+                expected: Money::from_cents(128_000),
+                gap: Money::ZERO,
+            })
+        );
+        // A transaction missing: 15 € more at the bank.
+        let gap = balance_gap(&s, 1, (date(2025, 3, 10), Money::from_cents(129_500)), &new);
+        assert_eq!(gap.map(|g| g.gap), Some(Money::from_cents(1_500)));
+        // No earlier balance: nothing to compare with.
+        assert_eq!(
+            balance_gap(&s, 1, (date(2025, 3, 1), Money::ZERO), &new),
+            None
+        );
+    }
 
     fn row(day: i8, amount: i64, label: &str, balance: Option<i64>) -> ParsedRow {
         ParsedRow {
@@ -438,6 +571,64 @@ mod tests {
             plan.other_currencies("usd"),
             [("EUR".to_string(), 1), ("GBP".to_string(), 1)]
         );
+    }
+
+    #[test]
+    fn an_id_reused_for_another_amount_is_another_transaction() {
+        // The database has "A" (-12.50), bank id "X1".
+        let s = SnapshotBuilder::new()
+            .tx_desc(1, date(2025, 3, 14), -1250, None, "A")
+            .with_external_id("X1")
+            .build();
+        let with_id = |day, amount, label: &str| ParsedRow {
+            external_id: Some("X1".to_string()),
+            ..row(day, amount, label, None)
+        };
+        // Same id, same amount, another label and date: the same transaction.
+        let plan = plan_import(
+            &s,
+            1,
+            &output(vec![with_id(16, -1250, "A bis")]),
+            BalanceMode::Auto,
+        );
+        assert!(plan.candidates[0].duplicate);
+        // Same id, another amount: a bank reusing its ids. New, and without the id (unique
+        // per account in the database).
+        let plan = plan_import(
+            &s,
+            1,
+            &output(vec![with_id(20, -999, "B")]),
+            BalanceMode::Auto,
+        );
+        assert!(!plan.candidates[0].duplicate);
+        assert_eq!(plan.candidates[0].row.external_id, None);
+    }
+
+    #[test]
+    fn bank_statements_find_probable_duplicates_a_few_days_away() {
+        // "A" stored on the 14th (a CSV took the date from the label); the API says the 16th.
+        let s = with_a(1, 14, 1);
+        let statement = |day| Statement {
+            account_number: None,
+            account_name: None,
+            currency: None,
+            period: None,
+            ledger_balance: Some((date(2025, 3, 20), Money::from_cents(100))),
+            output: output(vec![row(day, -1250, "CARREFOUR", None)]),
+            split_count: 0,
+        };
+        let plan = plan_bank_statement(&s, 1, &statement(16));
+        assert!(plan.candidates[0].probable_duplicate_of.is_some());
+        assert_eq!(
+            plan.balance_points,
+            [(date(2025, 3, 20), Money::from_cents(100))]
+        );
+        // 4 days away: new.
+        let plan = plan_bank_statement(&s, 1, &statement(18));
+        assert!(plan.candidates[0].probable_duplicate_of.is_none());
+        // A file keeps the exact day.
+        let plan = plan_import(&s, 1, &statement(16).output, BalanceMode::Auto);
+        assert!(plan.candidates[0].probable_duplicate_of.is_none());
     }
 
     #[test]

@@ -637,6 +637,8 @@ mod tests {
             "settings.language",
             "settings.data",
             "settings.reveal",
+            "settings.reveal_windows",
+            "settings.reveal_linux",
             "settings.data_counts",
             "settings.last_load",
             "category.none",
@@ -797,6 +799,7 @@ mod tests {
         // Settings tabs.
         keys.extend([
             "settings.tab.general",
+            "settings.tab.help",
             "settings.tab.appearance",
             "settings.tab.prices",
             "settings.tab.import",
@@ -832,6 +835,10 @@ mod tests {
             "alerts.kind.uncategorized",
             "alerts.kind.budget_exceeded",
             "alerts.kind.files_to_import",
+            "alerts.kind.eb_expiry",
+            "alerts.eb_expiry",
+            "alerts.eb_expired",
+            "settings.alerts_eb_days",
             "settings.alerts",
             "settings.alerts_price_days",
             "settings.alerts_balance_days",

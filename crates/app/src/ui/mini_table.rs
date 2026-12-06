@@ -1,6 +1,8 @@
 //! Small tables built from rows (a few lines, no sorting): recap groups, admin lists…
 //! The first column takes the room left (`None` width), the others have a fixed width and are
-//! right-aligned. Large or sortable listings use `table::SimpleTable`.
+//! right-aligned. When the row lacks room (narrow window, many columns), the text columns get
+//! narrower, down to `MIN_TEXT_WIDTH`; amounts keep their width. Large or sortable listings use
+//! `table::SimpleTable`.
 
 use std::rc::Rc;
 
@@ -10,6 +12,9 @@ use gpui_kit::{
     ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
     px,
 };
+
+/// Narrowest a text column gets when the row lacks room.
+const MIN_TEXT_WIDTH: f32 = 60.;
 
 /// A column: title, width (`None`: takes the room left), text aligned left or right.
 pub struct MiniColumn {
@@ -94,8 +99,8 @@ pub fn table_row(headers: &[MiniColumn], cells: Vec<AnyElement>) -> Div {
             None => div().flex_1().min_w(px(90.)).child(cell),
             Some(width) if column.left => h_flex()
                 .w(px(width))
-                .flex_none()
-                .min_w_0()
+                .flex_shrink(1.)
+                .min_w(px(width.min(MIN_TEXT_WIDTH)))
                 .overflow_hidden()
                 .child(cell),
             Some(width) => h_flex().w(px(width)).flex_none().justify_end().child(cell),

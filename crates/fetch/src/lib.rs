@@ -1,5 +1,5 @@
 //! HTTP clients: asset price sources (RUST/17-prix-automatiques.md), the check for a newer
-//! release, and, later, Enable Banking.
+//! release, and Enable Banking (RUST/27).
 //!
 //! Every function here is blocking: call it from a background thread, never from the UI.
 //! One module per source, each with a `fetch` function (network) and `parse_*` functions (pure,
@@ -7,6 +7,7 @@
 
 mod coingecko;
 mod command;
+pub mod enable_banking;
 mod eodhd;
 mod frankfurter;
 mod http;

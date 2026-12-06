@@ -186,7 +186,7 @@ fn details_body(
                     .file_name
                     .clone()
                     .unwrap_or_else(|| batch.source.clone()),
-                batch.imported_at.strftime("%d/%m/%Y")
+                batch.imported_at.strftime(format::date_pattern(locale))
             )
         });
     body = body.child(row(

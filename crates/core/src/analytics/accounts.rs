@@ -26,8 +26,12 @@ pub struct AccountRow {
     pub owners: Vec<OwnerShare>,
     /// Share of the filtered owner (100 % without filter).
     pub share: Share,
-    /// Latest balance × share, in the reference currency (zero without exchange rate).
+    /// What the account is worth, in the reference currency: latest balance × share (zero
+    /// without exchange rate), or the value of its assets when it holds some (RUST/33).
     pub value: Money,
+    /// An account holding assets: the balance given by the bank, against the value of its
+    /// assets that day. None: no such account, or no balance.
+    pub bank: Option<valuation::BankComparison>,
     /// Latest balance × share, in the account's currency.
     pub native: Money,
     pub currency: String,
@@ -36,7 +40,8 @@ pub struct AccountRow {
     /// Date of that balance.
     pub as_of: Option<Date>,
     pub blocked_until: Option<Date>,
-    /// No balance, or a balance older than `STALE_AFTER_DAYS`.
+    /// No balance, or a balance older than `STALE_AFTER_DAYS` (never for an account holding
+    /// assets: its value comes from their prices).
     pub stale: bool,
 }
 
@@ -74,23 +79,28 @@ pub fn accounts_view(
     let types = filter.account_type.map(|account_type| [account_type]);
     let values =
         valuation::account_values_at(s, today, filter.owner, types.as_ref().map(|t| &t[..]));
-    let hidden_zero_count = values.iter().filter(|value| value.native.is_zero()).count();
+    let empty = |value: &valuation::AccountValue| {
+        value.native.is_zero() && value.holdings.is_none_or(|holdings| holdings.is_zero())
+    };
+    let hidden_zero_count = values.iter().filter(|value| empty(value)).count();
     let mut rows: Vec<AccountRow> = values
         .into_iter()
-        .filter(|value| !value.native.is_zero())
+        .filter(|value| !empty(value))
         .filter_map(|value| {
             let account = s.account(value.account_id)?;
+            let holds_assets = value.holdings.is_some();
             Some(AccountRow {
                 account_id: value.account_id,
                 owners: account.owners.clone(),
                 share: value.share,
-                value: value.value,
+                value: value.worth(),
+                bank: valuation::bank_comparison(s, value.account_id, today, filter.owner),
                 native: value.native,
                 currency: account.currency.clone(),
                 rate_missing: value.rate_missing,
                 as_of: value.as_of,
                 blocked_until: account.blocked_until.filter(|until| *until > today),
-                stale: value.as_of.is_none_or(|as_of| as_of < stale_before),
+                stale: !holds_assets && value.as_of.is_none_or(|as_of| as_of < stale_before),
             })
         })
         .collect();
@@ -99,13 +109,17 @@ pub fn accounts_view(
 
     let first_balance = rows
         .iter()
-        .filter_map(|row| s.balances_of(row.account_id).first())
-        .map(|balance| balance.date)
+        .filter_map(|row| first_value_date(s, row.account_id))
         .min();
     let chart_start = range.start(today, first_balance);
     let series = rows
         .iter()
         .map(|row| {
+            if s.holds_assets(row.account_id) {
+                let values =
+                    holdings_daily_values(s, filter.owner, row.account_id, chart_start, today);
+                return (row.account_id, values);
+            }
             let native = account_daily_values(s, row.account_id, chart_start, today);
             let currency = s
                 .account(row.account_id)
@@ -126,6 +140,47 @@ pub fn accounts_view(
         chart_start,
         series,
     }
+}
+
+/// First day the account is worth something: its first balance, or the first trade of its
+/// assets when it holds some.
+fn first_value_date(s: &Snapshot, account_id: AccountId) -> Option<Date> {
+    if s.holds_assets(account_id) {
+        s.assets_in(account_id)
+            .filter_map(|asset| s.trades_of(asset.id).first().map(|trade| trade.date))
+            .min()
+    } else {
+        s.balances_of(account_id)
+            .first()
+            .map(|balance| balance.date)
+    }
+}
+
+/// Value of the assets held in the account each day from `start` to `end` (the owner's part,
+/// if given), in the reference currency (RUST/33).
+pub fn holdings_daily_values(
+    s: &Snapshot,
+    owner: Option<OwnerId>,
+    account_id: AccountId,
+    start: Date,
+    end: Date,
+) -> Vec<Money> {
+    let mut total: Vec<f64> = Vec::new();
+    for asset in s.assets_in(account_id) {
+        let values =
+            crate::analytics::assets::position_daily_values(s, owner, asset.id, start, end);
+        if total.is_empty() {
+            total = values;
+        } else {
+            for (sum, value) in total.iter_mut().zip(values) {
+                *sum += value;
+            }
+        }
+    }
+    total
+        .into_iter()
+        .map(|euros| Money::from_cents((euros * 100.).round() as i64))
+        .collect()
 }
 
 /// Daily amounts in `currency` (day `start + i` at index i), in the reference currency at the

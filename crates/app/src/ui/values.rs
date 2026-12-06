@@ -5,7 +5,9 @@ use std::sync::Arc;
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
 use gpui_kit::{
-    App, Div, FontFeatures, Hsla, IntoElement, ParentElement as _, SharedString, Styled as _, div,
+    AnyElement, App, ClickEvent, Div, ElementId, FontFeatures, Hsla, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Window, div,
 };
 use paraige_core::model::Tx;
 use paraige_core::snapshot::Snapshot;
@@ -16,6 +18,33 @@ use crate::ui::locale;
 /// Digits of equal width, so that amounts line up in columns.
 pub fn tabular_numbers() -> FontFeatures {
     FontFeatures(Arc::new(vec![("tnum".to_string(), 1)]))
+}
+
+/// A text link to another page, on the left like the text around it and no taller. A link
+/// `Button` would stretch to its column and centre its label, and its height would push down
+/// the fields beside it. Cut with "…" when too long.
+pub fn link(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    cx: &App,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let hover = cx.theme().link_hover;
+    h_flex()
+        .min_w_0()
+        .child(
+            div()
+                .id(id)
+                .min_w_0()
+                .truncate()
+                .text_color(cx.theme().link)
+                .underline()
+                .cursor_pointer()
+                .hover(move |style| style.text_color(hover))
+                .child(label.into())
+                .on_click(on_click),
+        )
+        .into_any_element()
 }
 
 /// "1 234,56 €", right-aligned.

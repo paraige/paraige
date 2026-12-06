@@ -5,7 +5,7 @@ use crate::analytics::cashflow::cashflow_month;
 use crate::analytics::valuation::{latest_balance_at, quantity_at};
 use crate::dates::add_days;
 
-use crate::ids::{AccountId, AssetId, CategoryId, LoanId};
+use crate::ids::{AccountId, AssetId, BankId, CategoryId, LoanId};
 use crate::model::AccountType;
 use crate::settings::Settings;
 use crate::snapshot::Snapshot;
@@ -48,11 +48,19 @@ pub enum AlertKind {
     /// Amounts in `currency` are needed from `since` on, but no exchange rate is known that
     /// early (never fetched, or a currency the ECB does not publish): they count for zero.
     MissingFxRate { currency: String, since: Date },
+    /// The Enable Banking authorisation of a bank ends within the threshold, or has ended
+    /// (`days` <= 0). `account_id`: a linked account of the bank, whose page renews it.
+    BankAuthExpiring {
+        bank_id: BankId,
+        account_id: AccountId,
+        until: Date,
+        days: i64,
+    },
 }
 
 impl AlertKind {
     /// Every kind's code (setting "alerts.enabled.<code>").
-    pub const CODES: [&'static str; 9] = [
+    pub const CODES: [&'static str; 10] = [
         "missing_price",
         "stale_price",
         "fetch_error",
@@ -62,6 +70,7 @@ impl AlertKind {
         "files_to_import",
         "update_available",
         "missing_fx_rate",
+        "eb_expiry",
     ];
 
     pub fn code(&self) -> &'static str {
@@ -75,12 +84,15 @@ impl AlertKind {
             AlertKind::NewFilesToImport { .. } => "files_to_import",
             AlertKind::UpdateAvailable { .. } => "update_available",
             AlertKind::MissingFxRate { .. } => "missing_fx_rate",
+            AlertKind::BankAuthExpiring { .. } => "eb_expiry",
         }
     }
 
     pub fn severity(&self) -> Severity {
         match self {
             AlertKind::FetchError { .. } => Severity::Error,
+            AlertKind::BankAuthExpiring { days, .. } if *days <= 0 => Severity::Error,
+            AlertKind::BankAuthExpiring { .. } => Severity::Warning,
             AlertKind::MissingPriceThisYear { .. }
             | AlertKind::StalePrice { .. }
             | AlertKind::BudgetExceeded { .. }
@@ -104,6 +116,7 @@ impl AlertKind {
             AlertKind::NewFilesToImport { .. } => AlertTarget::Import,
             AlertKind::UpdateAvailable { .. } => AlertTarget::Update,
             AlertKind::MissingFxRate { .. } => AlertTarget::Prices,
+            AlertKind::BankAuthExpiring { account_id, .. } => AlertTarget::Account(*account_id),
         }
     }
 
@@ -125,6 +138,10 @@ impl AlertKind {
             // Dismissing 0.2.0 does not dismiss 0.3.0.
             AlertKind::UpdateAvailable { version } => format!("update_available:{version}"),
             AlertKind::MissingFxRate { currency, .. } => format!("missing_fx_rate:{currency}"),
+            // Dismissing one authorisation does not dismiss the next one.
+            AlertKind::BankAuthExpiring { bank_id, until, .. } => {
+                format!("eb_expiry:{bank_id}:{until}")
+            }
         }
     }
 }
@@ -259,6 +276,8 @@ fn stale_balance(s: &Snapshot, ctx: &AlertContext) -> Vec<Alert> {
                 AccountType::Checking | AccountType::Savings | AccountType::Card
             )
         })
+        // An account holding assets is worth their value: no balance to wait for (RUST/33).
+        .filter(|account| !s.holds_assets(account.id))
         .filter_map(|account| {
             let last = latest_balance_at(s, account.id, ctx.today).map(|point| point.date);
             let stale = last.is_none_or(|date| days_between(date, ctx.today) > max_days);
@@ -326,6 +345,36 @@ fn missing_fx_rate(s: &Snapshot, ctx: &AlertContext) -> Vec<Alert> {
         .collect()
 }
 
+/// Enable Banking authorisations ending within the threshold (or ended), of the banks that
+/// still have a linked account.
+fn bank_auth_expiring(s: &Snapshot, ctx: &AlertContext) -> Vec<Alert> {
+    let max_days = i64::from(ctx.settings.alerts_eb_expiry_days);
+    s.eb_banks
+        .iter()
+        .filter(|bank| bank.session_id.is_some())
+        .filter_map(|bank| {
+            let until = bank
+                .valid_until?
+                .to_zoned_datetime(jiff::tz::TimeZone::system())
+                .date();
+            let account_id = s
+                .eb_links
+                .iter()
+                .map(|link| link.account_id)
+                .find(|id| s.account(*id).and_then(|a| a.bank_id) == Some(bank.bank_id))?;
+            let days = days_between(ctx.today, until);
+            (days <= max_days).then(|| {
+                Alert::new(AlertKind::BankAuthExpiring {
+                    bank_id: bank.bank_id,
+                    account_id,
+                    until,
+                    days,
+                })
+            })
+        })
+        .collect()
+}
+
 fn update_available(ctx: &AlertContext) -> Vec<Alert> {
     match ctx.latest_version {
         Some(latest) if crate::version::is_newer(latest, crate::version::CURRENT) => {
@@ -349,6 +398,7 @@ fn all(s: &Snapshot, ctx: &AlertContext) -> Vec<Alert> {
     alerts.extend(files_to_import(ctx));
     alerts.extend(update_available(ctx));
     alerts.extend(missing_fx_rate(s, ctx));
+    alerts.extend(bank_auth_expiring(s, ctx));
     alerts.retain(|alert| ctx.settings.alert_enabled(alert.kind.code()));
     alerts.sort_by(|a, b| {
         (a.severity, a.kind.code(), &a.key).cmp(&(b.severity, b.kind.code(), &b.key))
@@ -396,6 +446,71 @@ mod tests {
 
     fn quiet() -> Settings {
         Settings::default()
+    }
+
+    #[test]
+    fn enable_banking_authorisations_ending_soon() {
+        let at = |d: Date| {
+            d.at(12, 0, 0, 0)
+                .to_zoned_datetime(jiff::tz::TimeZone::system())
+                .unwrap()
+                .timestamp()
+        };
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .bank(1, "Banque 1")
+            .bank(2, "Banque 2")
+            .bank(3, "Banque 3")
+            .bank(4, "Banque 4")
+            .account(1, 1, AccountType::Checking)
+            .account_bank(1, 1)
+            .account(2, 1, AccountType::Checking)
+            .account_bank(2, 2)
+            .account(3, 1, AccountType::Checking)
+            .account_bank(3, 3)
+            .account(4, 1, AccountType::Checking)
+            .account_bank(4, 4)
+            .balance(1, TODAY, 100)
+            .balance(2, TODAY, 100)
+            .balance(3, TODAY, 100)
+            .balance(4, TODAY, 100)
+            // Ends in 10 days, in 40 days, ended 2 days ago; bank 4: no linked account.
+            .eb_bank(1, at(add_days(TODAY, 10)))
+            .eb_bank(2, at(add_days(TODAY, 40)))
+            .eb_bank(3, at(add_days(TODAY, -2)))
+            .eb_bank(4, at(add_days(TODAY, 1)))
+            .eb_link(1)
+            .eb_link(2)
+            .eb_link(3)
+            .build();
+        let settings = quiet();
+        let ctx = AlertContext {
+            today: TODAY,
+            settings: &settings,
+            files_to_import: 0,
+            latest_version: None,
+        };
+        let alerts: Vec<Alert> = evaluate(&s, &ctx)
+            .into_iter()
+            .filter(|alert| alert.kind.code() == "eb_expiry")
+            .collect();
+        let keys: Vec<&str> = alerts.iter().map(|alert| alert.key.as_str()).collect();
+        assert_eq!(keys, ["eb_expiry:3:2025-06-13", "eb_expiry:1:2025-06-25"]);
+        assert_eq!(alerts[0].severity, Severity::Error);
+        assert_eq!(alerts[1].target, AlertTarget::Account(1));
+        let mut settings = quiet();
+        settings.alerts_eb_expiry_days = 45;
+        let ctx = AlertContext {
+            settings: &settings,
+            ..ctx
+        };
+        assert_eq!(
+            evaluate(&s, &ctx)
+                .iter()
+                .filter(|alert| alert.kind.code() == "eb_expiry")
+                .count(),
+            3
+        );
     }
 
     #[test]

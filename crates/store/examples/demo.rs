@@ -120,6 +120,8 @@ struct Ids {
     retirement: AccountId,
     /// Thomas's account in US dollars.
     dollars: AccountId,
+    /// Thomas's PEA: holds the world ETF (RUST/33), with a balance from the bank each month.
+    pea: AccountId,
     categories: BTreeMap<&'static str, CategoryId>,
 }
 
@@ -239,6 +241,13 @@ fn main() -> anyhow::Result<()> {
                 blocked_until: None,
             },
         )?;
+        let pea = account(
+            sole_owner(thomas),
+            boursobank,
+            "PEA Thomas",
+            AccountType::Brokerage,
+            0,
+        )?;
 
         let mut category_ids = BTreeMap::new();
         for &(name, fixed, income, transfer, savings) in CATEGORIES {
@@ -281,6 +290,7 @@ fn main() -> anyhow::Result<()> {
             life_insurance,
             retirement,
             dollars,
+            pea,
             categories: category_ids,
         })
     })?;
@@ -849,6 +859,8 @@ fn main() -> anyhow::Result<()> {
                     price_source: PriceSource::Manual,
                     source_code: None,
                     fine_weight_g: fine_weight.map(|weight| weight.parse()).transpose()?,
+                    // The world ETF is held in Thomas's PEA.
+                    account_id: (code == "DEMO-WORLD").then_some(ids.pea),
                 },
             )
         })?;
@@ -951,6 +963,21 @@ fn main() -> anyhow::Result<()> {
             .try_for_each(|trade| trades::insert(conn, trade).map(|_| ()))
     })?;
     println!("{} purchases", purchases.len());
+    // The PEA's value as the bank gives it at the end of each month: the ETF bought so far (3 a
+    // month), plus a little cash waiting in the account.
+    let mut pea_points = Vec::new();
+    let mut months = 1;
+    while add_days(add_months(start, months), -1) <= end {
+        let date = add_days(add_months(start, months), -1);
+        let cents = 3 * months as i64 * price_on(0, date) + rng.between(0, 9_000);
+        pea_points.push(balance_point(ids.pea, date, cents));
+        months += 1;
+    }
+    db.write(|conn| {
+        pea_points
+            .iter()
+            .try_for_each(|point| balances::upsert(conn, point))
+    })?;
     if let Some(password) = &options.password {
         encrypt(&db, &options.out, password)?;
     }

@@ -1,6 +1,6 @@
 //! Assets (ETF, stocks, gold, crypto, houses…), their prices and the trades on them.
 
-use crate::ids::{AssetId, TradeId};
+use crate::ids::{AccountId, AssetId, TradeId};
 use crate::ownership::OwnerShare;
 use crate::{Date, Decimal, Money, Timestamp};
 
@@ -70,6 +70,12 @@ impl AssetType {
                 | AssetType::Gold
                 | AssetType::Silver
         )
+    }
+
+    /// Can be held in an account (RUST/33): ETFs and stocks in a brokerage account, crypto on a
+    /// platform. Not gold or silver kept at home, nor a car or a house.
+    pub fn can_be_in_account(self) -> bool {
+        matches!(self, AssetType::Crypto | AssetType::Etf | AssetType::Stock)
     }
 }
 
@@ -175,6 +181,9 @@ pub struct Asset {
     pub source_code: Option<String>,
     /// Gold, silver: grams of fine metal per unit. None: from the catalog.
     pub fine_weight_g: Option<Decimal>,
+    /// The account holding it (a brokerage account, a PEA…): that account is then worth the
+    /// value of its assets (RUST/33-actifs-dans-un-compte.md). None: held outside any account.
+    pub account_id: Option<AccountId>,
     pub created_at: Timestamp,
 }
 
@@ -197,6 +206,7 @@ pub struct NewAsset {
     pub price_source: PriceSource,
     pub source_code: Option<String>,
     pub fine_weight_g: Option<Decimal>,
+    pub account_id: Option<AccountId>,
 }
 
 /// Result of the last automatic price update of an asset.
@@ -322,6 +332,15 @@ mod tests {
         assert!(AssetType::Gold.is_liquid());
         assert!(AssetType::Etf.is_liquid());
         assert!(!AssetType::Watch.is_liquid());
+    }
+
+    #[test]
+    fn only_securities_and_crypto_are_held_in_an_account() {
+        assert!(AssetType::Etf.can_be_in_account());
+        assert!(AssetType::Stock.can_be_in_account());
+        assert!(AssetType::Crypto.can_be_in_account());
+        assert!(!AssetType::Gold.can_be_in_account());
+        assert!(!AssetType::Car.can_be_in_account());
     }
 
     #[test]

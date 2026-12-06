@@ -418,7 +418,8 @@ fn group(members: &[&EntityEvolution]) -> GroupEvolution {
 }
 
 /// First and last balance of each account in the period, while it is open; in the reference
-/// currency at the rate of each balance's date (balances without rate are skipped).
+/// currency at the rate of each balance's date (balances without rate are skipped). Accounts
+/// holding assets are left out: their assets have their own evolutions (RUST/33).
 fn account_evolutions(
     s: &Snapshot,
     start: Date,
@@ -427,6 +428,7 @@ fn account_evolutions(
 ) -> Vec<EntityEvolution> {
     s.accounts
         .iter()
+        .filter(|account| !s.holds_assets(account.id))
         .filter_map(|account| {
             let share = ownership::share_for(&account.owners, owner)?;
             let mut points = s

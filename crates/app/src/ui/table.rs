@@ -282,6 +282,8 @@ impl TableDelegate for SimpleTable {
             let table = cx.entity().downgrade();
             return row.on_click(move |event, window, cx| {
                 let modifiers = event.modifiers();
+                // Cmd on macOS, Ctrl on Windows and Linux.
+                let command = modifiers.secondary(cx);
                 let _ = table.update(cx, |state, cx| {
                     let delegate = state.delegate_mut();
                     (delegate.selection, delegate.anchor) = selection::next_selection(
@@ -289,7 +291,7 @@ impl TableDelegate for SimpleTable {
                         delegate.anchor,
                         &delegate.order,
                         row_ix,
-                        modifiers.platform,
+                        command,
                         modifiers.shift,
                     );
                     if let Some(on_selection) = delegate.on_selection.clone() {

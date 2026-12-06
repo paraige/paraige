@@ -75,11 +75,19 @@ fn call(server: &mut Server, params: &Value) -> Value {
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
     let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
     match server.call(name, &arguments) {
-        Ok(result) => json!({
+        // Structured content must be a JSON object: an array or a value is wrapped.
+        Ok(result) => {
+            let result = if result.is_object() {
+                result
+            } else {
+                json!({ "result": result })
+            };
+            json!({
             "content": [{ "type": "text", "text": result.to_string() }],
             "structuredContent": result,
             "isError": false,
-        }),
+            })
+        }
         Err(message) => {
             log::info!("tool {name}: refused or failed");
             json!({

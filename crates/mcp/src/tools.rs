@@ -81,7 +81,7 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "list_accounts",
             "Accounts",
-            "Bank accounts: type (checking, savings, brokerage, card, cash), bank, owners and shares, latest balance and its date, open or closed, and whether the money is blocked (term deposit, retirement savings) and until when.",
+            "Bank accounts: type (checking, savings, brokerage, card, cash), bank, owners and shares, latest balance and its date, open or closed, and whether the money is blocked (term deposit, retirement savings) and until when. An account holding assets (a brokerage account, a PEA) is worth their value (assets_value, at today's prices; the assets tool lists them, and net worth counts them once): its balance is then only the bank's figure, for comparison.",
             json!({ "owner": owner() }),
             &[],
         ),
@@ -159,7 +159,7 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "assets",
             "Assets",
-            "Assets held today (ETFs, stocks, crypto, gold, silver, watches, cars, property): quantity, latest price and its date, value, amount invested (average cost) and unrealized gain.",
+            "Assets held today (ETFs, stocks, crypto, gold, silver, watches, cars, property): quantity, latest price and its date, value, amount invested (average cost), unrealized gain, and the account holding it if any.",
             json!({ "type": { "type": "string", "description": "etf, stock, crypto, gold, silver, watch, car or house" }, "owner": owner() }),
             &[],
         ),
@@ -418,12 +418,12 @@ fn overview(args: &Value, cx: &Context) -> Answer {
 }
 
 fn list_owners(cx: &Context) -> Value {
-    json!(
+    let owners: Vec<Value> =
         cx.s.owners
             .iter()
             .map(|owner| json!({ "id": owner.id, "name": owner.display_name }))
-            .collect::<Vec<_>>()
-    )
+            .collect();
+    json!({ "owners": owners })
 }
 
 fn list_accounts(args: &Value, cx: &Context) -> Answer {
@@ -459,6 +459,10 @@ fn list_accounts(args: &Value, cx: &Context) -> Answer {
                     .and_then(|b| cx.s.convert(share.apply(b.amount), &account.currency, cx.today))
                     .map(euros),
                 "balance_date": balance.map(|b| b.date.to_string()),
+                "assets_value": cx
+                    .s
+                    .holds_assets(account.id)
+                    .then(|| euros(valuation::holdings_at(cx.s, account.id, cx.today, owner))),
                 "open": account.is_open_at(cx.today),
             "blocked_until": account
                 .blocked_until
@@ -471,7 +475,7 @@ fn list_accounts(args: &Value, cx: &Context) -> Answer {
 }
 
 fn list_categories(cx: &Context) -> Value {
-    json!(
+    let categories: Vec<Value> =
         cx.s.categories
             .iter()
             .map(|c| {
@@ -486,8 +490,8 @@ fn list_categories(cx: &Context) -> Value {
                     "monthly_budget": budget.map(|b| euros(b.monthly)),
                 })
             })
-            .collect::<Vec<_>>()
-    )
+            .collect();
+    json!({ "categories": categories })
 }
 
 fn cash_flow(args: &Value, cx: &Context) -> Answer {
@@ -842,6 +846,7 @@ fn assets_tool(args: &Value, cx: &Context) -> Answer {
                 "value": euros(position.value),
                 "invested": euros(invested),
                 "unrealized_gain": euros(position.value - invested),
+                "account": asset.account_id.map(|id| cx.s.account_label(id)),
             }))
         })
         .collect();
@@ -994,6 +999,19 @@ fn alerts_tool(cx: &Context) -> Value {
                     "No exchange rate for {currency} since {since}: amounts in {currency} count \
                      for zero"
                 ),
+                AlertKind::BankAuthExpiring {
+                    bank_id,
+                    until,
+                    days,
+                    ..
+                } => {
+                    let bank = cx.s.bank(*bank_id).map_or("", |b| b.name.as_str());
+                    if *days <= 0 {
+                        format!("The bank sync authorisation of {bank} ended on {until}")
+                    } else {
+                        format!("The bank sync authorisation of {bank} ends on {until}")
+                    }
+                }
             };
             json!({
                 "severity": format!("{:?}", alert.severity).to_lowercase(),

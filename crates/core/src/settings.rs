@@ -115,6 +115,7 @@ const ALERTS_ENABLED_PREFIX: &str = "alerts.enabled.";
 const ALERTS_STALE_PRICE_KEY: &str = "alerts.stale_price_days";
 const ALERTS_STALE_BALANCE_KEY: &str = "alerts.stale_balance_days";
 const ALERTS_DISMISSED_KEY: &str = "alerts.dismissed";
+const ALERTS_EB_EXPIRY_KEY: &str = "alerts.eb_expiry_days";
 const BACKUP_AUTO_KEY: &str = "backup.auto";
 const BACKUP_KEEP_KEY: &str = "backup.keep";
 const PROJECTION_KEY: &str = "projection";
@@ -123,6 +124,16 @@ const MCP_AGGREGATES_KEY: &str = "mcp.aggregates_only";
 const BACKUP_LAST_KEY: &str = "backup.last";
 const UPDATE_CHECK_KEY: &str = "update.check";
 const REFERENCE_CURRENCY_KEY: &str = "currency.reference";
+const EB_ENABLED_KEY: &str = "eb.enabled";
+const EB_REDIRECT_URL_KEY: &str = "eb.redirect_url";
+
+/// Where the bank sends the user back after an Enable Banking authorisation (RUST/27): a
+/// server Paraige runs on this computer for a few minutes. Declared in the Control Panel.
+/// Production applications (what users have): Enable Banking requires HTTPS and accepts
+/// localhost; the address shown by the browser is pasted into Paraige (RUST/27 §2 b).
+pub const EB_DEFAULT_REDIRECT_URL: &str = "https://localhost:9999/callback";
+/// Sandbox applications accept HTTP: Paraige receives the answer by itself.
+pub const EB_SANDBOX_REDIRECT_URL: &str = "http://localhost:9999/callback";
 
 /// Choices of the number of automatic backups kept.
 pub const BACKUP_KEEP_CHOICES: [u32; 4] = [7, 14, 30, 60];
@@ -158,6 +169,9 @@ pub struct Settings {
     pub alerts_stale_price_days: u32,
     /// A balance older than this is reported. Default: 45.
     pub alerts_stale_balance_days: u32,
+    /// An Enable Banking authorisation ending within this many days is reported (RUST/27).
+    /// Default: 15.
+    pub alerts_eb_expiry_days: u32,
     /// Keys of the dismissed alerts.
     pub alerts_dismissed: Vec<String>,
     /// A backup a day, at start or while the app runs (RUST/25). Default: yes.
@@ -177,6 +191,10 @@ pub struct Settings {
     /// Currency of every total (ISO code, upper case). Amounts in another currency are
     /// converted to it. Default: EUR.
     pub reference_currency: String,
+    /// Bank synchronisation through Enable Banking (RUST/27). Default: no.
+    pub eb_enabled: bool,
+    /// Return address of the authorisation, as declared in the Enable Banking application.
+    pub eb_redirect_url: String,
 }
 
 /// Horizons offered by the Projection page, in years.
@@ -224,6 +242,7 @@ impl Default for Settings {
             alerts_disabled: Vec::new(),
             alerts_stale_price_days: 7,
             alerts_stale_balance_days: 45,
+            alerts_eb_expiry_days: 15,
             alerts_dismissed: Vec::new(),
             backup_auto: true,
             backup_keep: 14,
@@ -233,6 +252,8 @@ impl Default for Settings {
             mcp_aggregates_only: false,
             update_check: true,
             reference_currency: "EUR".to_string(),
+            eb_enabled: false,
+            eb_redirect_url: EB_DEFAULT_REDIRECT_URL.to_string(),
         }
     }
 }
@@ -301,6 +322,12 @@ impl Settings {
                 parse_days,
                 defaults.alerts_stale_balance_days,
             ),
+            alerts_eb_expiry_days: read(
+                pairs,
+                ALERTS_EB_EXPIRY_KEY,
+                parse_days,
+                defaults.alerts_eb_expiry_days,
+            ),
             backup_auto: read(pairs, BACKUP_AUTO_KEY, parse_bool, defaults.backup_auto),
             backup_keep: read(
                 pairs,
@@ -329,6 +356,12 @@ impl Settings {
                 parse_currency,
                 defaults.reference_currency,
             ),
+            eb_enabled: read(pairs, EB_ENABLED_KEY, parse_bool, defaults.eb_enabled),
+            eb_redirect_url: pairs
+                .get(EB_REDIRECT_URL_KEY)
+                .map(|url| url.trim().to_string())
+                .filter(|url| url.starts_with("http"))
+                .unwrap_or(defaults.eb_redirect_url),
             projection: pairs
                 .get(PROJECTION_KEY)
                 .and_then(|json| serde_json::from_str(json).ok())
@@ -392,6 +425,10 @@ impl Settings {
                 self.alerts_stale_balance_days.to_string(),
             ),
             (
+                ALERTS_EB_EXPIRY_KEY.to_string(),
+                self.alerts_eb_expiry_days.to_string(),
+            ),
+            (
                 ALERTS_DISMISSED_KEY.to_string(),
                 serde_json::to_string(&self.alerts_dismissed).expect("strings serialize"),
             ),
@@ -408,6 +445,11 @@ impl Settings {
             (
                 REFERENCE_CURRENCY_KEY.to_string(),
                 self.reference_currency.clone(),
+            ),
+            (EB_ENABLED_KEY.to_string(), self.eb_enabled.to_string()),
+            (
+                EB_REDIRECT_URL_KEY.to_string(),
+                self.eb_redirect_url.clone(),
             ),
         ])
         // Every kind is written, so that turning one back on is saved too.
@@ -555,6 +597,7 @@ mod tests {
             alerts_disabled: vec!["stale_balance".into()],
             alerts_stale_price_days: 10,
             alerts_stale_balance_days: 60,
+            alerts_eb_expiry_days: 10,
             alerts_dismissed: vec!["budget_exceeded:7:2025-03".into()],
             backup_auto: false,
             backup_keep: 30,
@@ -570,6 +613,8 @@ mod tests {
             mcp_aggregates_only: true,
             update_check: false,
             reference_currency: "CHF".to_string(),
+            eb_enabled: true,
+            eb_redirect_url: "http://localhost:9999/api/enablebanking/callback".to_string(),
         };
         settings.set_hidden_in_sidebar("recap", true);
         settings.set_hidden_in_sidebar("holidays", true);

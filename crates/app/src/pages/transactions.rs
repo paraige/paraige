@@ -457,13 +457,7 @@ fn build_widgets(
     };
     let date_picker =
         |date: Option<Date>, window: &mut Window, cx: &mut Context<TransactionsPage>| {
-            cx.new(|cx| {
-                let mut state = DatePickerState::new(window, cx).date_format("%d/%m/%Y");
-                if let Some(date) = date {
-                    state.set_date(date, window, cx);
-                }
-                state
-            })
+            crate::pages::admin_forms::date_input(date, window, cx)
         };
     let amount = |value: Option<Money>, window: &mut Window, cx: &mut Context<TransactionsPage>| {
         let text = value

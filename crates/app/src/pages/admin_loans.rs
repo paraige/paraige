@@ -85,14 +85,12 @@ impl Render for AdminLoansPage {
                     .map(|id| snapshot.account_label(id))
                     .unwrap_or_default();
                 vec![
-                    Button::new(ElementId::NamedInteger("loan-open".into(), id as u64))
-                        .label(loan.name.clone())
-                        .link()
-                        .small()
-                        .on_click(move |_, _, cx| {
-                            app_state::navigate_to(Route::AdminLoanDetail { id }, cx)
-                        })
-                        .into_any_element(),
+                    values::link(
+                        ElementId::NamedInteger("loan-open".into(), id as u64),
+                        loan.name.clone(),
+                        cx,
+                        move |_, _, cx| app_state::navigate_to(Route::AdminLoanDetail { id }, cx),
+                    ),
                     muted_text(cx, borrowers(loan, cx)),
                     muted_text(cx, lender),
                     muted_text(cx, account),
@@ -136,14 +134,14 @@ impl Render for AdminLoansPage {
                     cx,
                     &[
                         flex_col(tr("loans.name")),
-                        text_col(tr("loans.borrowers"), 150.),
-                        text_col(tr("loans.lender"), 120.),
-                        text_col(tr("loans.linked_account"), 150.),
-                        num_col(tr("loans.principal"), 110.),
-                        num_col(tr("loans.rate_short"), 70.),
-                        num_col(tr("loans.term_short"), 80.),
-                        num_col(tr("loans.start"), 90.),
-                        text_col(tr("loans.payments.title"), 170.),
+                        text_col(tr("loans.borrowers"), 140.),
+                        text_col(tr("loans.lender"), 110.),
+                        text_col(tr("loans.linked_account"), 140.),
+                        num_col(tr("loans.principal"), 100.),
+                        num_col(tr("loans.rate_short"), 60.),
+                        num_col(tr("loans.term_short"), 70.),
+                        num_col(tr("loans.start"), 80.),
+                        text_col(tr("loans.payments.title"), 190.),
                     ],
                     rows,
                     None,

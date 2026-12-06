@@ -1,4 +1,4 @@
-//! Multiple selection in lists: click, cmd-click, shift-click (macOS conventions).
+//! Multiple selection in lists: click, cmd-click (ctrl-click on Windows and Linux), shift-click.
 
 use std::collections::BTreeSet;
 

@@ -97,6 +97,24 @@ pub fn alert_message(alert: &Alert, cx: &App) -> String {
             since = format::date(*since, locale)
         )
         .into_owned(),
+        AlertKind::BankAuthExpiring {
+            bank_id,
+            until,
+            days,
+            ..
+        } => {
+            let bank = snapshot
+                .bank(*bank_id)
+                .map(|bank| bank.name.clone())
+                .unwrap_or_default();
+            let date = format::date(*until, locale);
+            if *days <= 0 {
+                rust_i18n::t!("alerts.eb_expired", bank = bank, date = date).into_owned()
+            } else {
+                rust_i18n::t!("alerts.eb_expiry", bank = bank, date = date, days = days)
+                    .into_owned()
+            }
+        }
     }
 }
 

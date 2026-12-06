@@ -11,10 +11,12 @@ mod alerts_state;
 mod app_state;
 mod assets;
 mod backups;
+mod bank_sync;
 mod i18n;
 mod logging;
 mod nav;
 mod pages;
+mod paths;
 mod price_fetcher;
 mod shell;
 mod startup_error;
@@ -110,9 +112,30 @@ pub fn start(key: Option<DataKey>, cx: &mut App) {
             app_state::reload_snapshot(cx);
             price_fetcher::start_scheduler(cx);
             backups::start(cx);
+            move_secrets_to_keyring(cx);
         }
         Err(error) => show_startup_error(error, cx),
     }
+}
+
+/// API keys and Enable Banking key still in clear in `local.json` go to the system keyring
+/// (RUST/32), in the background: the keyring may ask the user on macOS. Said once, when done.
+fn move_secrets_to_keyring(cx: &mut App) {
+    let task = cx.background_executor().spawn(async {
+        paraige_store::local_config::default_path()
+            .and_then(|path| paraige_store::local_config::move_secrets_to_keyring(&path))
+    });
+    cx.spawn(async move |cx| match task.await {
+        Ok(true) => {
+            log::info!("secrets moved to the system keyring");
+            cx.update(|cx| {
+                app_state::push_notice(app_state::Notice::success(i18n::tr("secrets.moved")), cx)
+            });
+        }
+        Ok(false) => {}
+        Err(error) => log::warn!("secrets left in local.json: {error:#}"),
+    })
+    .detach();
 }
 
 /// Restarts Paraige (after a restore, an encryption change, to lock it). macOS reopens the app
@@ -211,19 +234,31 @@ pub fn after_window_opened(opened: anyhow::Result<()>, cx: &mut App) {
     }
 }
 
+/// A shortcut with the main modifier: ⌘ on macOS, Ctrl on Windows and Linux. GPUI's `cmd-` is
+/// the Windows / Super key outside macOS, and `KeyBinding::new` does not accept `secondary-`.
+macro_rules! primary {
+    ($keys:literal) => {
+        if cfg!(target_os = "macos") {
+            concat!("cmd-", $keys)
+        } else {
+            concat!("ctrl-", $keys)
+        }
+    };
+}
+
 /// Global keyboard shortcuts (see RUST/00-architecture.md §7.3).
 fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-[", GoBack, None),
-        KeyBinding::new("cmd-r", ReloadData, None),
-        KeyBinding::new("cmd-,", OpenSettings, None),
-        KeyBinding::new("cmd-1", GoHome, None),
-        KeyBinding::new("cmd-2", GoCashflow, None),
-        KeyBinding::new("cmd-3", GoRecap, None),
-        KeyBinding::new("cmd-4", GoAccounts, None),
-        KeyBinding::new("cmd-5", GoAssets, None),
-        KeyBinding::new("cmd-6", GoTransactions, None),
+        KeyBinding::new(primary!("q"), Quit, None),
+        KeyBinding::new(primary!("["), GoBack, None),
+        KeyBinding::new(primary!("r"), ReloadData, None),
+        KeyBinding::new(primary!(","), OpenSettings, None),
+        KeyBinding::new(primary!("1"), GoHome, None),
+        KeyBinding::new(primary!("2"), GoCashflow, None),
+        KeyBinding::new(primary!("3"), GoRecap, None),
+        KeyBinding::new(primary!("4"), GoAccounts, None),
+        KeyBinding::new(primary!("5"), GoAssets, None),
+        KeyBinding::new(primary!("6"), GoTransactions, None),
     ]);
     // Month navigation, only on the pages that declare the "Cashflow" key context (arrows keep
     // their usual meaning in text fields).
@@ -232,7 +267,7 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", NextMonth, Some("Cashflow")),
     ]);
     if cfg!(debug_assertions) {
-        cx.bind_keys([KeyBinding::new("cmd-shift-g", OpenGallery, None)]);
+        cx.bind_keys([KeyBinding::new(primary!("shift-g"), OpenGallery, None)]);
     }
 }
 

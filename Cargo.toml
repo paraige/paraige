@@ -60,6 +60,8 @@ mlua = { version = "0.12", features = ["luau", "serialize", "send"] }
 scraper = "0.29"
 regex = "1"
 encoding_rs = "0.8"
+# RUST/27: JWT RS256 signed with the user's Enable Banking key. Pure Rust crypto (cross-compiles).
+jsonwebtoken = { version = "10", default-features = false, features = ["rust_crypto", "use_pem"] }
 
 # Faster builds: less debug info for our code, dependencies (GPUI…) optimized once.
 [profile.dev]

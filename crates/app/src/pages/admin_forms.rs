@@ -78,14 +78,15 @@ pub fn text_input(
     })
 }
 
-/// A date field (dd/mm/yyyy), empty or set to `date`.
+/// A date field in the language's format (dd/mm/yyyy, yyyy-mm-dd), empty or set to `date`.
 pub fn date_input(
     date: Option<Date>,
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<DatePickerState> {
+    let pattern = format::date_pattern(locale(cx));
     cx.new(|cx| {
-        let mut state = DatePickerState::new(window, cx).date_format("%d/%m/%Y");
+        let mut state = DatePickerState::new(window, cx).date_format(pattern);
         if let Some(date) = date {
             state.set_date(date, window, cx);
         }
@@ -1181,6 +1182,8 @@ pub struct AssetForm {
     source: Option<PriceSource>,
     source_code: Entity<InputState>,
     fine_weight: Entity<InputState>,
+    /// The account holding the asset (RUST/33): "None" first, then the accounts.
+    account: ChoiceSelect,
     code_error: Option<SharedString>,
     label_error: Option<SharedString>,
     weight_error: Option<SharedString>,
@@ -1259,6 +1262,18 @@ impl AssetForm {
             window,
             cx,
         );
+        let mut account_choices = vec![Choice::new(tr("asset.no_account"), None)];
+        account_choices.extend(forms::account_choices(
+            &snapshot,
+            dates::today(),
+            locale(cx),
+        ));
+        let account = forms::choice_select(
+            account_choices,
+            Some(existing.as_ref().and_then(|asset| asset.account_id)),
+            window,
+            cx,
+        );
         let scripts = paraige_fetch::script::list(price_fetcher::scripts_dir().as_deref());
         let commands = price_fetcher::load_local(cx).commands.into_keys().collect();
         let form = cx.new(|cx| AssetForm {
@@ -1266,6 +1281,7 @@ impl AssetForm {
                 cx.observe(&asset_type, |_, _, cx| cx.notify()),
                 cx.observe(&gold, |_, _, cx| cx.notify()),
                 cx.observe(&silver, |_, _, cx| cx.notify()),
+                cx.observe(&account, |_, _, cx| cx.notify()),
             ],
             existing,
             asset_type,
@@ -1276,6 +1292,7 @@ impl AssetForm {
             source,
             source_code,
             fine_weight,
+            account,
             code_error: None,
             label_error: None,
             weight_error: None,
@@ -1453,6 +1470,10 @@ impl AssetForm {
         let source_code = self.source_code.read(cx).value().trim().to_string();
         let price_source = self.chosen_source(asset_type);
         let metal = matches!(asset_type, AssetType::Gold | AssetType::Silver);
+        // A house, a car, a watch is held outside any account.
+        let account_id = forms::selected_value(&self.account, cx)
+            .flatten()
+            .filter(|_| asset_type.can_be_in_account());
         let new_asset = NewAsset {
             code,
             label,
@@ -1466,6 +1487,7 @@ impl AssetForm {
                 .then_some(source_code),
             price_source,
             fine_weight_g: fine_weight.filter(|_| metal),
+            account_id,
         };
         let existing = self.existing.clone();
         app_state::run_write_then(
@@ -1484,6 +1506,7 @@ impl AssetForm {
                             price_source: new_asset.price_source,
                             source_code: new_asset.source_code,
                             fine_weight_g: new_asset.fine_weight_g,
+                            account_id: new_asset.account_id,
                             created_at: existing.created_at,
                         },
                     ),
@@ -1544,6 +1567,17 @@ impl Render for AssetForm {
                 self.label_error.as_ref(),
             ));
         body = body.child(self.render_source(asset_type, cx));
+        if asset_type.can_be_in_account() {
+            body = body.child(forms::form_row(
+                cx,
+                tr("asset.account"),
+                v_flex()
+                    .gap_1()
+                    .child(Select::new(&self.account))
+                    .child(note(cx, tr("asset.account_help"), false)),
+                None,
+            ));
+        }
         body.child(forms::form_actions(
             Button::new("save")
                 .label(tr("common.save"))
@@ -1725,7 +1759,7 @@ impl TradeForm {
         let side = forms::choice_select(sides, Some(Some(0)), window, cx);
         let date = date_input(Some(paraige_core::dates::today()), window, cx);
         let quantity = text_input("", "1", window, cx);
-        let price = text_input("", "1 234,56", window, cx);
+        let price = text_input("", format::amount_example(locale(cx)), window, cx);
         let currency = forms::currency_select(
             &assets_admin::usual_currency(&snapshot, asset_id),
             window,

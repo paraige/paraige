@@ -284,7 +284,7 @@ impl CashflowPage {
         ])
     }
 
-    /// Incomes → Budget → expenses. "Épargne" (saving) or "Déficit" balances the Budget node.
+    /// Incomes → Budget → expenses. "Excédent" (surplus) or "Déficit" balances the Budget node.
     fn sankey_data(&self, cx: &App) -> SankeyData {
         let snapshot = app_state::data(cx).snapshot.clone();
         let colors = category_colors(&self.view);
@@ -926,15 +926,21 @@ fn category_name(s: &Snapshot, category: CategoryKey) -> SharedString {
 /// grouped under "Autres" (grey), so that no color is used twice (RUST/00 §7, palette).
 const SHOWN_PER_SIDE: usize = palette::SERIES_COUNT - 1;
 
+/// Below this share of its side, a category joins "Autres" in the Sankey: thinner flows would
+/// put their labels on top of each other.
+const MIN_SANKEY_SHARE: f64 = 0.05;
+
 /// Color index of each category shown on its own. Within a side, the shown categories are
 /// ordered by id: a category keeps its color while the amounts of the others change. A category
 /// is never on both sides (netting), so incomes and expenses can share the palette.
 fn category_colors(view: &CashflowMonth) -> HashMap<CategoryKey, usize> {
     let mut colors = HashMap::new();
     for items in [&view.incomes, &view.expenses] {
+        let side_total: f64 = items.iter().map(|item| item.amount.to_f64()).sum();
         let mut keys: Vec<CategoryKey> = items
             .iter()
             .take(SHOWN_PER_SIDE)
+            .filter(|item| item.amount.to_f64() >= side_total * MIN_SANKEY_SHARE)
             .map(|item| item.category)
             .collect();
         // Uncategorized (None) last.

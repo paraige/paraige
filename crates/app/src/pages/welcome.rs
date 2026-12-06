@@ -196,7 +196,7 @@ impl Render for Welcome {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let data = app_state::data(cx);
         let snapshot = data.snapshot.clone();
-        let db_path = data.db.path().display().to_string();
+        let db_path = crate::paths::shown(data.db.path());
         let owner = snapshot.owners.first().cloned();
         let has_account = !snapshot.accounts.is_empty();
         let muted = cx.theme().muted_foreground;

@@ -36,7 +36,10 @@ pub fn category_bar(
 ) -> Div {
     let text = rust_i18n::t!("transactions.selected", count = selected).into_owned();
     h_flex()
+        // Wraps in a narrow column (Categorization adds a button).
+        .flex_wrap()
         .gap_3()
+        .gap_y_2()
         .px_4()
         .py_2()
         .rounded_lg()

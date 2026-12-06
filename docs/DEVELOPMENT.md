@@ -275,7 +275,10 @@ The first build takes a few minutes (GPUI); later ones are fast.
   update and assets in error, Lua scripts and external programs, EODHD and CoinGecko API keys with a link to create
   them, explanations and a "Test" button), pages shown in the sidebar, data location ("Show in Finder"), amount of
   data loaded and duration of the last load. Keys are stored in `local.json` next to the database (mode 0600, or
-  `PARAIGE_LOCAL_CONFIG`), never in the database or in the logs.
+  `PARAIGE_LOCAL_CONFIG`), never in the database or in the logs. The secrets (API keys, Enable Banking private key)
+  are sealed there with a random key kept in the system keyring (one entry, `me.grison.paraige` /
+  `secrets-…`); without a keyring, or by choice (Settings › Data › Secret keys), they are in clear. Files of an
+  earlier version are moved to the keyring at start.
 - **Gallery** (debug builds only, `cmd-shift-g`): every UI component with fake data, in tabs, to check the light
   and dark themes.
 - Shortcuts: `cmd-1` to `cmd-6` (Home, Cash flow, Recap, Accounts, Assets, Transactions), `cmd-[` (back), `cmd-,`
@@ -360,6 +363,9 @@ PARAIGE_DB_PATH=/tmp/paraige-1m.db cargo run -p paraige --release
 
 Entirely fictional data. Running the command again on an existing file only measures the load time.
 `PARAIGE_NO_FETCH=1` turns off the automatic price update and the check for a new version (screenshots, tests).
+`PARAIGE_NO_KEYRING=1` keeps the secrets of `local.json` out of the system keyring (synthetic data; set by
+`tools/screenshot.sh`). On macOS, a debug build reading the keyring after a rebuild asks for access again
+("Always Allow"): its signature changed.
 
 ## Demo database
 

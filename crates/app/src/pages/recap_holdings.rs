@@ -151,13 +151,15 @@ impl Render for RecapHoldingsPage {
 
 fn columns() -> Vec<ColumnDef> {
     vec![
-        ColumnDef::text("owner", tr("recap.owner"), 120.),
-        ColumnDef::text("label", tr("recap.label"), 200.),
-        ColumnDef::text("type", tr("recap.type"), 120.),
-        ColumnDef::text("dates", tr("recap.dates"), 190.),
-        ColumnDef::number("amounts", tr("recap.amounts"), 250.),
-        ColumnDef::number("diff", tr("cashflow.difference"), 120.),
-        ColumnDef::number("pct", tr("recap.pct"), 100.),
+        // 1 100 px in all: fits the page at the default window width. Dates and labels are
+        // the longest texts ("2026-01-03 → 2026-12-03" in English).
+        ColumnDef::text("owner", tr("recap.owner"), 115.),
+        ColumnDef::text("label", tr("recap.label"), 225.),
+        ColumnDef::text("type", tr("recap.type"), 140.),
+        ColumnDef::text("dates", tr("recap.dates"), 200.),
+        ColumnDef::number("amounts", tr("recap.amounts"), 230.),
+        ColumnDef::number("diff", tr("cashflow.difference"), 110.),
+        ColumnDef::number("pct", tr("recap.pct"), 78.),
     ]
 }
 

@@ -18,6 +18,7 @@ use paraige_core::{Date, Money, dates, format};
 
 use crate::app_state::{self, AppData, ViewKey};
 use crate::i18n::tr;
+use crate::nav::Route;
 use crate::ui::charts::{self, Item, Series};
 use crate::ui::table::{Cell, ColumnDef, SimpleTable};
 use crate::ui::values::BadgeKind;
@@ -354,8 +355,28 @@ fn build_table(filter: &AccountsFilter, view: &AccountsView, cx: &App) -> Simple
                 ));
             }
             let label: SharedString = snapshot.account_label(row.account_id).into();
-            cells.push(match row.blocked_until {
-                Some(until) => Cell::TextBadge {
+            let holds_assets = snapshot.holds_assets(row.account_id);
+            // An account holding assets (RUST/33): "Écart +45 €" when the bank's balance
+            // disagrees with its assets, "Actifs" otherwise. Short: the name stays readable.
+            let assets_badge = holds_assets.then(|| match row.bank.filter(|bank| bank.differs()) {
+                Some(bank) => (
+                    rust_i18n::t!(
+                        "accounts.bank_gap",
+                        gap = format::money_whole(bank.gap(), true, locale)
+                    )
+                    .into_owned()
+                    .into(),
+                    BadgeKind::Warning,
+                ),
+                None => (tr("accounts.holds_assets"), BadgeKind::Info),
+            });
+            cells.push(match (assets_badge, row.blocked_until) {
+                (Some((badge, kind)), _) => Cell::TextBadge {
+                    text: label,
+                    badge,
+                    kind,
+                },
+                (None, Some(until)) => Cell::TextBadge {
                     text: label,
                     // Short, so that the account name stays readable: the year when far away,
                     // the month and year when close.
@@ -371,22 +392,31 @@ fn build_table(filter: &AccountsFilter, view: &AccountsView, cx: &App) -> Simple
                     .into(),
                     kind: BadgeKind::Warning,
                 },
-                None => Cell::Text(label),
+                (None, None) => Cell::Text(label),
             });
             if show_share {
                 let percent = format::decimal(row.share.percent(), 2, locale);
                 cells.push(Cell::Muted(format!("{percent} %").into()));
             }
-            cells.push(Cell::DateAge {
-                date: row.as_of,
-                stale: row.stale,
-            });
-            cells.push(Cell::MoneyConverted {
-                native: row.native,
-                currency: row.currency.clone().into(),
-                value: (!row.rate_missing).then_some(row.value),
-                signed: false,
-            });
+            if holds_assets {
+                // Worth its assets at today's prices, whatever the date of the bank's balance.
+                cells.push(Cell::DateAge {
+                    date: Some(paraige_core::dates::today()),
+                    stale: false,
+                });
+                cells.push(Cell::Money(row.value));
+            } else {
+                cells.push(Cell::DateAge {
+                    date: row.as_of,
+                    stale: row.stale,
+                });
+                cells.push(Cell::MoneyConverted {
+                    native: row.native,
+                    currency: row.currency.clone().into(),
+                    value: (!row.rate_missing).then_some(row.value),
+                    signed: false,
+                });
+            }
             cells
         })
         .collect();
@@ -394,9 +424,16 @@ fn build_table(filter: &AccountsFilter, view: &AccountsView, cx: &App) -> Simple
     let mut footer = vec![Cell::Text(tr("common.total"))];
     footer.resize(columns.len() - 1, Cell::Empty);
     footer.push(Cell::Money(view.total));
+    // A click opens the account's page (Administration), as in Administration › Comptes.
+    let ids: Vec<AccountId> = view.rows.iter().map(|row| row.account_id).collect();
     SimpleTable::new(columns, rows)
         .footer(footer)
         .empty_message(tr("accounts.empty_title"))
+        .on_row_click(move |index, _, cx| {
+            if let Some(&id) = ids.get(index) {
+                app_state::navigate_to(Route::AdminAccountDetail { id }, cx);
+            }
+        })
 }
 
 /// "Livret A - Boursobank", plus "(Alex 50 % · Eva 50 %)" without owner filter.

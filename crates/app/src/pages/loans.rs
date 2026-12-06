@@ -329,26 +329,19 @@ impl LoanDetailPage {
         let lender: AnyElement = match loan.lender_bank_id.and_then(|id| snapshot.bank(id)) {
             Some(bank) => {
                 let id = bank.id;
-                Button::new("lender-link")
-                    .label(bank.name.clone())
-                    .link()
-                    .small()
-                    .on_click(move |_, _, cx| {
-                        app_state::navigate_to(Route::AdminBankDetail { id }, cx)
-                    })
-                    .into_any_element()
+                values::link("lender-link", bank.name.clone(), cx, move |_, _, cx| {
+                    app_state::navigate_to(Route::AdminBankDetail { id }, cx)
+                })
             }
             None => text("—".into()),
         };
         let account: AnyElement = match loan.linked_account_id {
-            Some(id) => Button::new("account-link")
-                .label(snapshot.account_label(id))
-                .link()
-                .small()
-                .on_click(move |_, _, cx| {
-                    app_state::navigate_to(Route::AdminAccountDetail { id }, cx)
-                })
-                .into_any_element(),
+            Some(id) => values::link(
+                "account-link",
+                snapshot.account_label(id),
+                cx,
+                move |_, _, cx| app_state::navigate_to(Route::AdminAccountDetail { id }, cx),
+            ),
             None => text("—".into()),
         };
         layout::card(

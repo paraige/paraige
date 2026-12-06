@@ -21,7 +21,7 @@ use crate::nav::Route;
 use crate::pages::admin_forms::AssetForm;
 use crate::price_fetcher;
 use crate::ui::mini_table::{flex_col, mini_table, num_col, text_col};
-use crate::ui::{feedback, layout, locale};
+use crate::ui::{feedback, layout, locale, values};
 
 /// A quoted asset whose last price is older than this is shown in orange.
 const STALE_PRICE_DAYS: i64 = 7;
@@ -120,23 +120,20 @@ impl Render for AdminAssetsPage {
                             .text_color(muted)
                             .child(asset.code.clone())
                             .into_any_element(),
-                        Button::new(ElementId::NamedInteger(
-                            "asset-open".into(),
-                            asset.id as u64,
-                        ))
-                        .label(asset.label.clone())
-                        .link()
-                        .small()
-                        .on_click(move |_, _, cx| {
-                            app_state::navigate_to(
-                                Route::AdminAssetDetail {
-                                    asset_id,
-                                    owner: None,
-                                },
-                                cx,
-                            )
-                        })
-                        .into_any_element(),
+                        values::link(
+                            ElementId::NamedInteger("asset-open".into(), asset.id as u64),
+                            asset.label.clone(),
+                            cx,
+                            move |_, _, cx| {
+                                app_state::navigate_to(
+                                    Route::AdminAssetDetail {
+                                        asset_id,
+                                        owner: None,
+                                    },
+                                    cx,
+                                )
+                            },
+                        ),
                         div()
                             .w_full()
                             .truncate()

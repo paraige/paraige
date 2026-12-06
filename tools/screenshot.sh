@@ -9,8 +9,10 @@
 #   admin-accounts | account:ID | categories | budgets | admin-assets | asset:ID | loans | loan:ID |
 #   admin-loans | admin-loan:ID | accounts | assets[:TYPE] | transactions | categorization | settings | gallery[:table|charts|forms] (PARAIGE_START_PAGE).
 # CLICKS (optional env): "x,y x,y t:text k:121" clicked in the window (tools/click.swift), text
-# typed (t:…), a key pressed by its code (k:…, 121 = page down) or the wheel scrolled (s:-40: down),
+# typed (t:…), a key pressed by its code (k:…, 121 = page down), the wheel scrolled (s:-40: down)
+# or a double-click (d:x,y),
 # before the capture.
+# KEYRING=1 (optional env): let local.json use the system keyring (off by default).
 # THEME: light | dark | system (written into DB first: use a synthetic database, never the real one).
 # Needs the macOS "Screen Recording" permission for the terminal, and the window must stay in front
 # (macOS pauses the rendering of a window that is not visible).
@@ -27,8 +29,13 @@ WINID="$ROOT/target/winid"
 if [ -s "$DB" ] && head -c 15 "$DB" | grep -q "SQLite format 3"; then
   sqlite3 "$DB" "INSERT INTO setting(key,value) VALUES('ui.theme','$THEME') ON CONFLICT(key) DO UPDATE SET value=excluded.value;"
 fi
-# local.json next to the test database: the real data folder is never read nor moved.
-PARAIGE_NO_FETCH=1 PARAIGE_DB_PATH=$DB PARAIGE_LOCAL_CONFIG="$(dirname "$DB")/local.json" \
+# local.json next to the test database: the real data folder is never read nor moved. Its keys
+# stay in clear (PARAIGE_NO_KEYRING): synthetic data does not go to the system keyring, unless
+# KEYRING=1 (to check the keyring itself).
+NO_KEYRING=(PARAIGE_NO_KEYRING=1)
+[ "${KEYRING:-0}" = 1 ] && NO_KEYRING=()
+env ${NO_KEYRING[@]+"${NO_KEYRING[@]}"} PARAIGE_NO_FETCH=1 PARAIGE_DB_PATH="$DB" \
+  PARAIGE_LOCAL_CONFIG="$(dirname "$DB")/local.json" \
   PARAIGE_START_PAGE=$PAGE "$ROOT/target/debug/paraige" >/dev/null 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null || true' EXIT
@@ -57,6 +64,8 @@ if [ -n "${CLICKS:-}" ]; then
       k:*) osascript -e "tell application \"System Events\" to key code ${xy#k:}" ;;
       # "s:LINES" scrolls the wheel over the middle of the window (negative: down).
       s:*) "$SCROLL" $((WX + 800)) $((WY + 500)) "${xy#s:}" ;;
+      # "d:x,y" double-clicks.
+      d:*) xy=${xy#d:}; "$CLICK" $((WX + ${xy%,*})) $((WY + ${xy#*,})) 2 ;;
       *) "$CLICK" $((WX + ${xy%,*})) $((WY + ${xy#*,})) ;;
     esac
     python3 -c "import time; time.sleep(1.5)"

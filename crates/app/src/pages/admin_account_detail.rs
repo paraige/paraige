@@ -16,15 +16,17 @@ use gpui_kit::{
 };
 use paraige_core::admin;
 use paraige_core::analytics::tx_query::TxFilter;
+use paraige_core::analytics::valuation;
 use paraige_core::ids::{AccountId, TxId};
-use paraige_core::model::{Account, BalancePoint, BalanceSource};
+use paraige_core::model::{Account, AccountType, Asset, BalancePoint, BalanceSource};
 use paraige_core::{Date, Decimal, Money, dates, format};
 
 use crate::app_state::{self, AppData, ViewKey};
 use crate::i18n::tr;
 use crate::nav::Route;
-use crate::pages::admin_forms::{AccountForm, delete_button, picked_date};
+use crate::pages::admin_forms::{AccountForm, date_input, delete_button, note, picked_date};
 use crate::ui::forms::{self, owners_label};
+use crate::ui::mini_table::{flex_col, mini_table, num_col};
 use crate::ui::table::{Cell, ColumnDef, SimpleTable};
 use crate::ui::tx_list::{TxList, TxListOptions};
 use crate::ui::values::{self, BadgeKind};
@@ -53,12 +55,9 @@ pub struct AdminAccountDetailPage {
 
 impl AdminAccountDetailPage {
     pub fn new(id: AccountId, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let balance_date = cx.new(|cx| {
-            let mut state = DatePickerState::new(window, cx).date_format("%d/%m/%Y");
-            state.set_date(dates::today(), window, cx);
-            state
-        });
-        let balance_amount = cx.new(|cx| InputState::new(window, cx).placeholder("1 234,56"));
+        let balance_date = date_input(Some(dates::today()), window, cx);
+        let example = format::amount_example(locale(cx));
+        let balance_amount = cx.new(|cx| InputState::new(window, cx).placeholder(example));
         let page = cx.entity().downgrade();
         let history = history_table(page, window, cx);
         let txs = TxList::new(TxListOptions {
@@ -294,14 +293,9 @@ impl AdminAccountDetailPage {
         let bank: AnyElement = match account.bank_id.and_then(|id| snapshot.bank(id)) {
             Some(bank) => {
                 let id = bank.id;
-                Button::new("bank-link")
-                    .label(bank.name.clone())
-                    .link()
-                    .small()
-                    .on_click(move |_, _, cx| {
-                        app_state::navigate_to(Route::AdminBankDetail { id }, cx)
-                    })
-                    .into_any_element()
+                values::link("bank-link", bank.name.clone(), cx, move |_, _, cx| {
+                    app_state::navigate_to(Route::AdminBankDetail { id }, cx)
+                })
             }
             None => div().child("—").into_any_element(),
         };
@@ -636,6 +630,7 @@ impl Render for AdminAccountDetailPage {
             title = format!("{title} ({})", tr("admin.closed"));
         }
         let details = self.render_details(&account, reason, cx);
+        let holdings = render_holdings(&account, cx);
         let add_balance = self.render_add_balance(cx);
         let chart = self.render_chart(cx);
         let history = self.render_history(cx);
@@ -647,11 +642,120 @@ impl Render for AdminAccountDetailPage {
             v_flex()
                 .gap_4()
                 .child(details)
+                .children(holdings)
+                .children(crate::bank_sync::account_block(id, cx))
                 .child(layout::grid2_weighted(window, add_balance, chart, 2., 3.))
                 .child(history)
                 .child(last_txs),
         )
     }
+}
+
+/// An account holding assets (RUST/33): the assets and what they are worth, against the balance
+/// given by the bank on its day. A brokerage account without any: how to attach them.
+fn render_holdings(account: &Account, cx: &App) -> Option<Div> {
+    let snapshot = app_state::data(cx).snapshot.clone();
+    let locale = locale(cx);
+    let today = dates::today();
+    let muted = cx.theme().muted_foreground;
+    if !snapshot.holds_assets(account.id) {
+        return (account.account_type == AccountType::Brokerage).then(|| {
+            layout::card(
+                cx,
+                Some(tr("account_assets.title")),
+                div()
+                    .text_sm()
+                    .text_color(muted)
+                    .child(tr("account_assets.none")),
+            )
+        });
+    }
+    let assets: Vec<&Asset> = snapshot.assets_in(account.id).collect();
+    let rows: Vec<Vec<AnyElement>> = assets
+        .iter()
+        .map(|asset| {
+            let position = valuation::position_at(&snapshot, asset, today, None);
+            let id = asset.id;
+            let quantity = position.as_ref().map_or_else(
+                || "—".to_string(),
+                |p| format::decimal(p.quantity, 6, locale),
+            );
+            let price = position
+                .as_ref()
+                .and_then(|p| p.price)
+                .map_or_else(|| "—".to_string(), |price| format::price(price, 4, locale));
+            vec![
+                values::link(
+                    SharedString::from(format!("account-asset-{id}")),
+                    asset.label.clone(),
+                    cx,
+                    move |_, _, cx| {
+                        app_state::navigate_to(
+                            Route::AdminAssetDetail {
+                                asset_id: id,
+                                owner: None,
+                            },
+                            cx,
+                        )
+                    },
+                ),
+                div().child(quantity).into_any_element(),
+                div().child(price).into_any_element(),
+                values::money(cx, position.map_or(Money::ZERO, |p| p.value)).into_any_element(),
+            ]
+        })
+        .collect();
+    let holdings = valuation::holdings_at(&snapshot, account.id, today, None);
+    let table = mini_table(
+        cx,
+        &[
+            flex_col(tr("account_assets.asset")),
+            num_col(tr("asset.quantity"), 120.),
+            num_col(tr("asset.last_price"), 120.),
+            num_col(tr("asset.value"), 130.),
+        ],
+        rows,
+        Some(vec![
+            div().child(tr("common.total")).into_any_element(),
+            div().into_any_element(),
+            div().into_any_element(),
+            values::money(cx, holdings).into_any_element(),
+        ]),
+    );
+    let comparison = match valuation::bank_comparison(&snapshot, account.id, today, None) {
+        Some(bank) if bank.differs() => note(
+            cx,
+            rust_i18n::t!(
+                "account_assets.bank",
+                date = format::date(bank.as_of, locale),
+                balance = format::money(bank.balance, locale),
+                holdings = format::money(bank.holdings, locale),
+                gap = format::money_signed(bank.gap(), locale)
+            )
+            .into_owned(),
+            true,
+        ),
+        Some(bank) => note(
+            cx,
+            rust_i18n::t!(
+                "account_assets.bank_same",
+                date = format::date(bank.as_of, locale),
+                balance = format::money(bank.balance, locale)
+            )
+            .into_owned(),
+            false,
+        ),
+        None => note(cx, tr("account_assets.no_bank"), false),
+    };
+    Some(layout::card(
+        cx,
+        Some(tr("account_assets.title")),
+        v_flex().gap_3().child(table).child(comparison).child(note(
+            cx,
+            tr("account_assets.help"),
+            false,
+        )),
+    ))
 }
 
 /// History table: Date | Montant | Source | Lot d'import, multiple selection.

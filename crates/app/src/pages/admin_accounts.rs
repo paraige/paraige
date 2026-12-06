@@ -105,24 +105,40 @@ impl Render for AdminAccountsPage {
                         .map(|bank| bank.name.clone())
                         .unwrap_or_default();
                     let balance = valuation::latest_balance_at(&snapshot, account.id, today);
-                    let last = match balance {
-                        Some(point) => h_flex()
+                    // An account holding assets is worth them (RUST/33).
+                    let holdings = snapshot
+                        .holds_assets(account.id)
+                        .then(|| valuation::holdings_at(&snapshot, account.id, today, None));
+                    let last = match (holdings, balance) {
+                        (Some(holdings), _) => h_flex()
                             .gap_2()
                             .justify_end()
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(cx.theme().muted_foreground)
-                                    .child(format::date(point.date, locale)),
+                                    .child(tr("accounts.assets_value")),
                             )
-                            .child(values::money_converted(
-                                cx,
-                                point.amount,
-                                &account.currency,
-                                snapshot.convert(point.amount, &account.currency, today),
-                                false,
-                            )),
-                        None => h_flex().justify_end().child("—"),
+                            .child(values::money(cx, holdings)),
+                        (None, balance) => match balance {
+                            Some(point) => h_flex()
+                                .gap_2()
+                                .justify_end()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(format::date(point.date, locale)),
+                                )
+                                .child(values::money_converted(
+                                    cx,
+                                    point.amount,
+                                    &account.currency,
+                                    snapshot.convert(point.amount, &account.currency, today),
+                                    false,
+                                )),
+                            None => h_flex().justify_end().child("—"),
+                        },
                     };
                     vec![
                         name.into_any_element(),

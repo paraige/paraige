@@ -336,10 +336,12 @@ impl TableDelegate for TxList {
         let row = row.on_click(move |event, window, cx| {
             let modifiers = event.modifiers();
             let click_count = event.click_count();
+            // Cmd on macOS, Ctrl on Windows and Linux.
+            let command = modifiers.secondary(cx);
             let _ = table.update(cx, |state, cx| {
                 state.delegate_mut().click(
                     row_ix,
-                    modifiers.platform,
+                    command,
                     modifiers.shift,
                     click_count,
                     window,

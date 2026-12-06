@@ -13,7 +13,7 @@ use crate::db::expect_one_row;
 pub fn list(conn: &Connection) -> anyhow::Result<Vec<Asset>> {
     let mut statement = conn.prepare(
         "SELECT id, code, label, type_code, image_url, price_source, source_code, fine_weight_g,
-                created_at
+                created_at, account_id
          FROM asset ORDER BY label COLLATE NOCASE, id",
     )?;
     let rows = statement.query_map([], |row| {
@@ -27,6 +27,7 @@ pub fn list(conn: &Connection) -> anyhow::Result<Vec<Asset>> {
             source_code: row.get(6)?,
             fine_weight_g: get_opt_decimal(row, 7)?,
             created_at: get_ts(row, 8)?,
+            account_id: row.get(9)?,
         })
     })?;
     rows.collect::<Result<_, _>>().context("reading assets")
@@ -35,8 +36,8 @@ pub fn list(conn: &Connection) -> anyhow::Result<Vec<Asset>> {
 pub fn insert(conn: &Connection, asset: &NewAsset) -> anyhow::Result<AssetId> {
     conn.execute(
         "INSERT INTO asset (code, label, type_code, image_url, price_source, source_code,
-                            fine_weight_g, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                            fine_weight_g, created_at, account_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             asset.code,
             asset.label,
@@ -46,6 +47,7 @@ pub fn insert(conn: &Connection, asset: &NewAsset) -> anyhow::Result<AssetId> {
             asset.source_code,
             asset.fine_weight_g.map(decimal_to_sql),
             ts_to_sql(Timestamp::now()),
+            asset.account_id,
         ],
     )?;
     Ok(conn.last_insert_rowid())
@@ -54,7 +56,8 @@ pub fn insert(conn: &Connection, asset: &NewAsset) -> anyhow::Result<AssetId> {
 pub fn update(conn: &Connection, asset: &Asset) -> anyhow::Result<()> {
     let changed = conn.execute(
         "UPDATE asset SET code = ?2, label = ?3, type_code = ?4, image_url = ?5,
-                          price_source = ?6, source_code = ?7, fine_weight_g = ?8
+                          price_source = ?6, source_code = ?7, fine_weight_g = ?8,
+                          account_id = ?9
          WHERE id = ?1",
         params![
             asset.id,
@@ -65,6 +68,7 @@ pub fn update(conn: &Connection, asset: &Asset) -> anyhow::Result<()> {
             asset.price_source.code(),
             asset.source_code,
             asset.fine_weight_g.map(decimal_to_sql),
+            asset.account_id,
         ],
     )?;
     expect_one_row(changed, "asset", asset.id)

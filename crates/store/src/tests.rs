@@ -90,7 +90,7 @@ fn fresh_database_has_the_whole_schema() {
             [],
             |row| row.get(0),
         )?;
-        assert_eq!(tables, 23);
+        assert_eq!(tables, 27);
         let foreign_keys: i64 = conn.pragma_query_value(None, "foreign_keys", |row| row.get(0))?;
         assert_eq!(foreign_keys, 1);
         Ok(())
@@ -398,6 +398,7 @@ fn assets_prices_and_shared_trades() {
                 price_source: PriceSource::MetalSpot,
                 source_code: None,
                 fine_weight_g: None,
+                account_id: None,
             },
         )?;
         let price = PricePoint {
@@ -597,6 +598,7 @@ fn settings_save_then_load() {
         alerts_disabled: vec!["files_to_import".into()],
         alerts_stale_price_days: 3,
         alerts_stale_balance_days: 30,
+        alerts_eb_expiry_days: 20,
         alerts_dismissed: vec!["uncategorized".into()],
         backup_auto: true,
         backup_keep: 7,
@@ -609,6 +611,8 @@ fn settings_save_then_load() {
         mcp_aggregates_only: false,
         update_check: false,
         reference_currency: "USD".to_string(),
+        eb_enabled: true,
+        eb_redirect_url: "http://127.0.0.1:9000/cb".to_string(),
     };
     db.write(|conn| settings::save(conn, &settings)).unwrap();
     db.write(|conn| settings::save(conn, &settings)).unwrap();
@@ -674,6 +678,7 @@ fn snapshot_load_reads_every_table() {
                 price_source: PriceSource::MetalSpot,
                 source_code: None,
                 fine_weight_g: None,
+                account_id: None,
             },
         )?;
         prices::upsert(
@@ -923,6 +928,7 @@ fn price_source_and_fetch_status() {
                     price_source: PriceSource::CoinGecko,
                     source_code: None,
                     fine_weight_g: Some(dec("5.806")),
+                    account_id: None,
                 },
             )
         })
@@ -959,6 +965,49 @@ fn price_source_and_fetch_status() {
     // Deleting the asset deletes its status.
     db.write(|conn| assets::delete(conn, id)).unwrap();
     assert!(db.read(fetch_status::list).unwrap().is_empty());
+}
+
+#[test]
+fn an_asset_held_in_an_account_leaves_it_when_the_account_is_deleted() {
+    let db = Db::open_in_memory().unwrap();
+    let (asset_id, account_id) = db
+        .write(|conn| {
+            let (_, _, account_id) = seed(conn);
+            let asset_id = assets::insert(
+                conn,
+                &NewAsset {
+                    code: "IE00B4L5Y983".into(),
+                    label: "ETF World".into(),
+                    asset_type: AssetType::Etf,
+                    image_url: None,
+                    price_source: PriceSource::JustEtf,
+                    source_code: None,
+                    fine_weight_g: None,
+                    account_id: Some(account_id),
+                },
+            )?;
+            Ok((asset_id, account_id))
+        })
+        .unwrap();
+    let snapshot = snapshot::load(&db).unwrap();
+    assert_eq!(
+        snapshot.asset(asset_id).unwrap().account_id,
+        Some(account_id)
+    );
+    assert!(snapshot.holds_assets(account_id));
+
+    // Taken out of the account by an edit…
+    let mut asset = snapshot.asset(asset_id).unwrap().clone();
+    asset.account_id = None;
+    db.write(|conn| assets::update(conn, &asset)).unwrap();
+    assert!(!snapshot::load(&db).unwrap().holds_assets(account_id));
+
+    // …or by deleting the account: the asset stays, outside any account.
+    asset.account_id = Some(account_id);
+    db.write(|conn| assets::update(conn, &asset)).unwrap();
+    db.write(|conn| accounts::delete(conn, account_id)).unwrap();
+    let snapshot = snapshot::load(&db).unwrap();
+    assert_eq!(snapshot.asset(asset_id).unwrap().account_id, None);
 }
 
 /// Rule engine on a real database copy (`PARAIGE_CHECK_DB`): how many categorized transactions

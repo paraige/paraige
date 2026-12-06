@@ -22,7 +22,9 @@ use paraige_core::csv_import::{
     BalanceMode, CompiledFormat, ParseOutput, decode, detect_format, parse_text,
 };
 use paraige_core::ids::{AccountId, BankId, CategoryId, CsvFormatRowId};
-use paraige_core::import::{ImportPlan, already_imported, file_sha1, plan_import, plan_statement};
+use paraige_core::import::{
+    ImportPlan, already_imported, balance_gap, file_sha1, plan_import, plan_statement,
+};
 use paraige_core::model::{ImportBatch, MatchType, NewImportBatch, NewTx};
 use paraige_core::settings::Locale;
 use paraige_core::snapshot::Snapshot;
@@ -942,8 +944,9 @@ impl ImportPreviewPage {
             .iter()
             .zip(&self.choices)
             .filter(|(c, ch)| !c.duplicate && ch.include);
+        let included: Vec<_> = included.collect();
         let (mut credits, mut debits) = (Money::ZERO, Money::ZERO);
-        for (candidate, _) in included {
+        for (candidate, _) in &included {
             if candidate.row.amount.is_negative() {
                 debits += candidate.row.amount;
             } else {
@@ -990,6 +993,30 @@ impl ImportPreviewPage {
             .into_owned(),
             _ => balance,
         };
+        // The file's balance compared with the transactions: informative, the file's balance is
+        // stored as it is (some transactions may just not have been imported).
+        let snapshot = app_state::data(cx).snapshot.clone();
+        let gap = self
+            .account_id
+            .zip(plan.balance_points.last().copied())
+            .and_then(|(account_id, balance)| {
+                balance_gap(
+                    &snapshot,
+                    account_id,
+                    balance,
+                    included.iter().map(|(candidate, _)| &candidate.row),
+                )
+            })
+            .filter(|gap| !gap.gap.is_zero())
+            .map(|gap| {
+                let sign = if gap.gap.is_negative() { "" } else { "+" };
+                rust_i18n::t!(
+                    "import.balance_gap",
+                    gap = format!("{sign}{}", money(gap.gap)),
+                    since = values::date_text(cx, gap.since)
+                )
+                .into_owned()
+            });
         v_flex()
             .gap_1()
             .text_sm()
@@ -1014,6 +1041,7 @@ impl ImportPreviewPage {
                     )))
                     .child(div().text_color(cx.theme().muted_foreground).child(balance)),
             )
+            .children(gap.map(|gap| div().text_xs().text_color(cx.theme().warning).child(gap)))
     }
 
     fn render_rule(&self, cx: &mut Context<Self>) -> Div {

@@ -172,8 +172,9 @@ pub fn inputs(s: &Snapshot, params: &ProjectionParams, today: Date) -> Projectio
     }
     let mut cash = 0.0;
     let (mut weighted, mut positive) = (0.0, 0.0);
+    // An account holding assets adds nothing: its assets are in the compartments above.
     for value in valuation::account_values_at(s, today, owner, None) {
-        let amount = euros(value.value);
+        let amount = euros(value.counted());
         cash += amount;
         if amount > 0.0 {
             let rate = s.account(value.account_id).map_or(0.0, |account| {
