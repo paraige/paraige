@@ -282,7 +282,8 @@ The first build takes a few minutes (GPUI); later ones are fast.
 - **Gallery** (debug builds only, `cmd-shift-g`): every UI component with fake data, in tabs, to check the light
   and dark themes.
 - Shortcuts: `cmd-1` to `cmd-6` (Home, Cash flow, Recap, Accounts, Assets, Transactions), `cmd-[` (back), `cmd-,`
-  (settings), `cmd-r` (reload data), `cmd-q` (quit).
+  (settings), `cmd-r` (reload data), `cmd-q` (quit); `ctrl-` instead of `cmd-` on Windows and Linux (`primary!`
+  in `main.rs`).
 - The application used to be called **Bonum**: at first launch, the folder `~/Library/Application Support/Bonum` is
   moved to `…/Paraige` and `bonum.db` renamed `paraige.db` (once).
 - Data in a SQLite file (`~/Library/Application Support/Paraige/paraige.db`, or `PARAIGE_DB_PATH`), loaded into
@@ -291,7 +292,8 @@ The first build takes a few minutes (GPUI); later ones are fast.
 
 ## Publishing a release
 
-1. Bump `version` in `[workspace.package]` (`Cargo.toml`).
+1. Bump `version` in `[workspace.package]` (`Cargo.toml`), and write what changed in `packaging/notes/X.Y.Z.md`
+   (French, then English in a `<details>` block, as `packaging/notes/0.3.0.md`).
 2. Performance: synthetic database of one million transactions (see below) with a release build; note the timings.
 3. `./build.sh`: fmt, clippy and tests, then the three packages in `dist/` (emptied each time):
    - `Paraige-X.Y.Z-macos-arm64.dmg`: `Paraige.app` (with `paraige-mcp` in `Contents/MacOS/`), ad hoc signed;
@@ -309,14 +311,15 @@ The first build takes a few minutes (GPUI); later ones are fast.
 
 ```sh
 ./release.sh --dry-run                    # checks and prints, publishes nothing
-./release.sh --notes whats-new.md         # publishes, with what's new above the install notes
+./release.sh --notes whats-new.md         # what changed from another file than packaging/notes/X.Y.Z.md
 ./release.sh --draft                      # draft, to publish later on github.com
 ```
 
 - Repository `paraige/paraige` by default (`--repo OWNER/NAME` for another one). Tag `vX.Y.Z` from `Cargo.toml`,
   title "Paraige X.Y.Z", the four files of `dist/` attached.
-- Release notes: the `--notes` file (optional), then `packaging/release-notes.md` (installation, in French and
-  English; `{{VERSION}}` is replaced).
+- Release notes: what changed, from `packaging/notes/X.Y.Z.md` for the version of `Cargo.toml` (or the `--notes`
+  file; without either, a warning), then `packaging/release-notes.md` (installation, in French and English;
+  `{{VERSION}}` is replaced).
 - Before publishing, the script checks:
   - the version's packages and `SHA256SUMS`;
   - that the repository has at least one commit (the tag must be put somewhere);

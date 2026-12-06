@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Publishes the packages of dist/ (made by ./build.sh) as a GitHub release, with the GitHub CLI (gh):
 #
-#   tag vX.Y.Z (version of Cargo.toml), title "Paraige X.Y.Z",
-#   notes from packaging/release-notes.md (+ --notes FILE on top), the files of dist/ attached.
+#   tag vX.Y.Z (version of Cargo.toml), title "Paraige X.Y.Z", the files of dist/ attached;
+#   notes: what changed, from packaging/notes/X.Y.Z.md (or --notes FILE), then how to install,
+#   from packaging/release-notes.md.
 #
 # Usage:
 #   ./release.sh                  checks, shows what will be published, asks for confirmation
 #   ./release.sh --dry-run        checks and shows, publishes nothing
 #   ./release.sh --draft          release created as a draft (published later on github.com)
 #   ./release.sh --prerelease     marked as a pre-release
-#   ./release.sh --notes FILE     what changed in this version, put above the install notes
+#   ./release.sh --notes FILE     what changed, from FILE instead of packaging/notes/X.Y.Z.md
 #   ./release.sh --repo OWNER/NAME   another repository (default: paraige/paraige)
 #   ./release.sh --yes            no confirmation question
 #
@@ -20,6 +21,7 @@ ROOT=$(cd "$(dirname "$0")" && pwd)
 cd "$ROOT"
 DIST="$ROOT/dist"
 NOTES_TEMPLATE="$ROOT/packaging/release-notes.md"
+NOTES_DIR="$ROOT/packaging/notes"
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33mwarning:\033[0m %s\n' "$*" >&2; }
@@ -59,6 +61,11 @@ VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 [ -n "$VERSION" ] || fail "version not found in Cargo.toml ([workspace.package])"
 TAG="v$VERSION"
 
+# What changed in this version: --notes FILE, or else packaging/notes/X.Y.Z.md.
+if [ -z "$changes_file" ] && [ -f "$NOTES_DIR/$VERSION.md" ]; then
+  changes_file="$NOTES_DIR/$VERSION.md"
+fi
+
 FILES=(
   "Paraige-$VERSION-macos-arm64.dmg"
   "Paraige-$VERSION-linux-x86_64.tar.gz"
@@ -67,6 +74,12 @@ FILES=(
 )
 
 step "Paraige $VERSION ($TAG) to github.com/$repo"
+
+if [ -n "$changes_file" ]; then
+  echo "what changed: ${changes_file#"$ROOT/"}"
+else
+  warn "no packaging/notes/$VERSION.md (nor --notes FILE): the release notes will only say how to install"
+fi
 
 # The packages of this version are all in dist/ and match SHA256SUMS.
 for file in "${FILES[@]}"; do
