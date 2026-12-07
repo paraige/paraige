@@ -5,6 +5,7 @@ pub mod charts;
 pub mod feedback;
 pub mod filters;
 pub mod forms;
+pub mod help;
 pub mod kpi;
 pub mod layout;
 pub mod mini_table;

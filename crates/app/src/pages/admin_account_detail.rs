@@ -642,6 +642,11 @@ impl Render for AdminAccountDetailPage {
             v_flex()
                 .gap_4()
                 .child(details)
+                .children(
+                    (account.account_type == AccountType::Card)
+                        .then(|| crate::ui::help::deferred_card_note(cx, "account-card-help"))
+                        .flatten(),
+                )
                 .children(holdings)
                 .children(crate::bank_sync::account_block(id, cx))
                 .child(layout::grid2_weighted(window, add_balance, chart, 2., 3.))

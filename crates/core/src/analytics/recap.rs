@@ -270,6 +270,11 @@ fn in_out(s: &Snapshot, start: Date, end: Date, months: usize, owner: Option<Own
         };
         let amount = share.apply(amount);
         let category = tx.category_id.and_then(|id| s.category(id));
+        // "Transfer": money moved between one's own accounts, neither income nor spending
+        // (a deferred card's monthly debit, whose detail is on the card account).
+        if category.is_some_and(|c| c.transfer) {
+            continue;
+        }
         if category.is_some_and(|c| c.income) {
             if amount.is_positive() {
                 income += amount;

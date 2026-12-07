@@ -131,8 +131,8 @@ account_type.BROKERAGE:
   fr: Comptes titres
   en: Brokerage accounts
 account_type.CARD:
-  fr: Cartes
-  en: Cards
+  fr: Cartes à débit différé
+  en: Deferred debit cards
 account_type.CASH:
   fr: Espèces
   en: Cash
@@ -3961,3 +3961,13 @@ categorization.rule_exists:
 categorization.error.rule_taken:
   fr: "Une règle de ce type avec ce motif existe déjà (« %{category} »). Modifiez-la, ou supprimez-en une."
   en: "A rule of this type with this pattern already exists (\"%{category}\"). Change that one, or delete one of them."
+
+help.deferred_card:
+  fr: "Carte à débit différé : importez ici le relevé de la carte, avec le détail de ses paiements. Sur le compte courant, rangez son prélèvement mensuel dans une catégorie cochée « Virement » (Virements internes, par exemple) : sinon ces dépenses compteront deux fois. Une carte à débit immédiat n'a pas besoin de ce compte."
+  en: "Deferred debit card: import the card's statement here, with the detail of its payments. On the current account, put its monthly debit in a category ticked \"Transfer\" (Internal transfers, for example): otherwise this spending counts twice. An immediate debit card needs no such account."
+help.deferred_card_link:
+  fr: "Comment suivre une carte à débit différé"
+  en: "How to follow a deferred debit card"
+help.dismiss:
+  fr: "Ne plus afficher"
+  en: "Do not show again"

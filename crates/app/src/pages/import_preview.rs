@@ -27,7 +27,7 @@ use paraige_core::import::{
     ImportPlan, already_imported, balance_gap, file_sha1, plan_import, plan_statement,
 };
 use paraige_core::model::{
-    BalancePoint, BalanceSource, ImportBatch, MatchType, NewImportBatch, NewTx,
+    AccountType, BalancePoint, BalanceSource, ImportBatch, MatchType, NewImportBatch, NewTx,
 };
 use paraige_core::settings::Locale;
 use paraige_core::snapshot::Snapshot;
@@ -1581,6 +1581,15 @@ impl Render for ImportPreviewPage {
         let header = self.render_header(cx);
         let mut content = v_flex().gap_4().child(layout::card(cx, None, header));
 
+        // Importing into a deferred debit card: its monthly debit, on the current account,
+        // belongs in a "Transfer" category.
+        if self
+            .account_id
+            .and_then(|id| snapshot.account(id))
+            .is_some_and(|account| account.account_type == AccountType::Card)
+        {
+            content = content.children(crate::ui::help::deferred_card_note(cx, "import-card-help"));
+        }
         if let Some(batch) = already_imported(&snapshot, &file.sha1, &file.name) {
             content = content.child(already_banner(batch, cx));
         }

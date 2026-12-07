@@ -857,15 +857,9 @@ fn assistant_card(
 
 /// About (RUST/25 §4): version, where the data and the logs are.
 /// The online documentation (RUST/31), and where to report a problem.
-const DOCS_URL: &str = "https://paraige.github.io/docs/";
 const ISSUES_URL: &str = "https://github.com/paraige/paraige/issues";
 
-/// A page of the online documentation (`""` for its home), in the language of the app: the
-/// site reads `?lang=`.
-fn docs_url(page: &str, cx: &App) -> String {
-    let lang = app_state::settings(cx).locale.code();
-    format!("{DOCS_URL}{page}?lang={lang}")
-}
+use crate::ui::help::docs_url;
 
 /// Help: the detailed guide on the website, its FAQ, and GitHub to report a problem.
 fn help_card(cx: &App) -> Div {

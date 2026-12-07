@@ -534,6 +534,8 @@ impl AccountForm {
                 cx.observe(&bank, |_, _, cx| cx.notify()),
                 cx.observe(&owners, |_, _, cx| cx.notify()),
                 cx.observe(&currency, |_, _, cx| cx.notify()),
+                // The deferred debit card note follows the chosen type.
+                cx.observe(&account_type, |_, _, cx| cx.notify()),
                 cx.subscribe(&name, |_, _, _: &InputEvent, cx| cx.notify()),
                 cx.subscribe(&iban, |_, _, _: &InputEvent, cx| cx.notify()),
             ];
@@ -693,6 +695,10 @@ impl Render for AccountForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let snapshot = app_state::data(cx).snapshot.clone();
         let errors = &self.errors;
+        let is_card = forms::selected_value(&self.account_type, cx)
+            .flatten()
+            .and_then(|index| AccountType::ALL.get(index as usize))
+            == Some(&AccountType::Card);
 
         let mut bank = v_flex()
             .gap_1()
@@ -764,6 +770,11 @@ impl Render for AccountForm {
                 Select::new(&self.account_type),
                 errors.account_type.as_ref(),
             ))
+            .children(
+                is_card
+                    .then(|| crate::ui::help::deferred_card_note(cx, "form-card-help"))
+                    .flatten(),
+            )
             .child(forms::form_row(cx, tr("admin.iban"), iban_field, None))
             .child(
                 h_flex()

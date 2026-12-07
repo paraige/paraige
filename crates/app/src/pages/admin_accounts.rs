@@ -168,7 +168,7 @@ impl Render for AdminAccountsPage {
                     format!("account-row-{}", owner.id),
                     &[
                         flex_col(tr("admin.account_name")),
-                        text_col(tr("admin.account_type"), 130.),
+                        text_col(tr("admin.account_type"), 180.),
                         text_col(tr("admin.bank"), 140.),
                         text_col(tr("admin.iban"), 250.),
                         num_col(tr("admin.last_balance"), 210.),

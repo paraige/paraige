@@ -103,6 +103,7 @@ const THEME_KEY: &str = "ui.theme";
 const LOCALE_KEY: &str = "ui.locale";
 const SIDEBAR_HIDDEN_KEY: &str = "ui.sidebar_hidden";
 const SECTIONS_COLLAPSED_KEY: &str = "ui.sections_collapsed";
+const HELP_DISMISSED_KEY: &str = "ui.help_dismissed";
 const FETCH_ENABLED_KEY: &str = "fetch.enabled";
 const FETCH_INTERVAL_KEY: &str = "fetch.interval_hours";
 const IMPORT_DIR_KEY: &str = "import.dir";
@@ -151,6 +152,8 @@ pub struct Settings {
     /// Collapsible sections of the pages (e.g. "Dépenses par jour" in Flux) start closed.
     /// Default: open.
     pub sections_collapsed: bool,
+    /// Help notes the user closed ("Do not show again"), by code (sorted, no duplicates).
+    pub help_dismissed: Vec<String>,
     /// Prices updated automatically (RUST/17-prix-automatiques.md). Default: yes.
     pub fetch_enabled: bool,
     /// Hours between two automatic updates, one of `FETCH_INTERVALS`. Default: 4.
@@ -233,6 +236,7 @@ impl Default for Settings {
             locale: Locale::default(),
             sidebar_hidden: Vec::new(),
             sections_collapsed: false,
+            help_dismissed: Vec::new(),
             fetch_enabled: true,
             fetch_interval_hours: 4,
             import_dir: None,
@@ -276,6 +280,10 @@ impl Settings {
                 parse_bool,
                 defaults.sections_collapsed,
             ),
+            help_dismissed: pairs
+                .get(HELP_DISMISSED_KEY)
+                .map(|codes| parse_codes(codes))
+                .unwrap_or_default(),
             fetch_enabled: read(pairs, FETCH_ENABLED_KEY, parse_bool, defaults.fetch_enabled),
             fetch_interval_hours: read(
                 pairs,
@@ -388,6 +396,10 @@ impl Settings {
                 self.sidebar_hidden.join(","),
             ),
             (
+                HELP_DISMISSED_KEY.to_string(),
+                self.help_dismissed.join(","),
+            ),
+            (
                 SECTIONS_COLLAPSED_KEY.to_string(),
                 self.sections_collapsed.to_string(),
             ),
@@ -481,6 +493,20 @@ impl Settings {
         if !enabled {
             self.alerts_disabled.push(code.to_string());
             self.alerts_disabled.sort();
+        }
+    }
+
+    pub fn is_help_dismissed(&self, code: &str) -> bool {
+        self.help_dismissed
+            .iter()
+            .any(|dismissed| dismissed == code)
+    }
+
+    /// A help note is not shown any more.
+    pub fn dismiss_help(&mut self, code: &str) {
+        if !self.is_help_dismissed(code) {
+            self.help_dismissed.push(code.to_string());
+            self.help_dismissed.sort();
         }
     }
 
@@ -588,6 +614,7 @@ mod tests {
             locale: Locale::En,
             sidebar_hidden: Vec::new(),
             sections_collapsed: true,
+            help_dismissed: Vec::new(),
             fetch_enabled: false,
             fetch_interval_hours: 8,
             import_dir: Some("/Users/me/Relevés".into()),
@@ -623,6 +650,9 @@ mod tests {
         settings.set_hidden_in_sidebar("holidays", false);
         assert!(!settings.is_hidden_in_sidebar("holidays"));
         assert!(settings.is_hidden_in_sidebar("recap"));
+        settings.dismiss_help("deferred_card");
+        settings.dismiss_help("deferred_card");
+        assert_eq!(settings.help_dismissed, ["deferred_card"]);
         let pairs: HashMap<String, String> = settings.to_pairs().into_iter().collect();
         assert_eq!(Settings::from_pairs(&pairs), settings);
     }

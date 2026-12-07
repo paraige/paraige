@@ -54,10 +54,17 @@ pub struct CashflowMonth {
 
 /// The month's transactions (owner's accounts only, if given), each with its amount × share in
 /// the reference currency (a transaction without exchange rate is left out).
+/// The month's flows: "Transfer" categories are left out, neither income nor spending (money
+/// moved between one's own accounts, a deferred card's monthly debit).
 fn month_txs(s: &Snapshot, month: YearMonth, owner: Option<OwnerId>) -> Vec<(&Tx, Money)> {
     s.txs
         .range(month.first_day(), month.next().first_day())
         .iter()
+        .filter(|tx| {
+            !tx.category_id
+                .and_then(|id| s.category(id))
+                .is_some_and(|category| category.transfer)
+        })
         .filter_map(|tx| {
             let share = s.account_share(tx.account_id, owner)?;
             Some((tx, share.apply(s.tx_amount(tx)?)))
@@ -283,8 +290,9 @@ mod tests {
         let month = cashflow_month(&s, march(), None);
         // 100 € + 50 $ × 0.90 + 25 $ × 0.80; the pounds are left out (no rate).
         assert_eq!(amount(&month.expenses, Some(2)), Some(16_500));
-        // The transfer does not cancel out: 8 € lost in the exchange.
-        assert_eq!(amount(&month.expenses, Some(5)), Some(800));
+        // The transfer is neither income nor spending, even the 8 € lost in the exchange.
+        assert_eq!(amount(&month.expenses, Some(5)), None);
+        assert_eq!(amount(&month.incomes, Some(5)), None);
         assert_eq!(
             month.days[9].spent,
             Money::from_cents(4_500),
@@ -297,7 +305,11 @@ mod tests {
 
         let in_out =
             crate::analytics::recap::in_out_between(&s, date(2025, 3, 1), date(2025, 3, 31), None);
-        assert_eq!(in_out.spending, Money::from_cents(17_300));
+        assert_eq!(
+            in_out.spending,
+            Money::from_cents(16_500),
+            "transfers left out"
+        );
         let spending = crate::analytics::spending::spending(
             &s,
             date(2025, 3, 1),
@@ -315,6 +327,65 @@ mod tests {
         let summary = crate::analytics::tx_query::summarize(&s, &ids, None);
         assert_eq!(summary.count, 6);
         assert_eq!(summary.net, Money::from_cents(-17_300));
+    }
+
+    /// A deferred debit card: its payments are on the card account, their monthly total is
+    /// debited from the checking account and put in a "Transfer" category. Counted once.
+    #[test]
+    fn a_deferred_card_debit_is_counted_once() {
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, AccountType::Checking)
+            .account(2, 1, AccountType::Card)
+            .category(1, "Salaire")
+            .category_flags(1, false, true, false)
+            .category(2, "Courses")
+            .category(5, "Virements")
+            .category_flags(5, false, false, true)
+            .tx(1, date(2025, 3, 25), 300_000, Some(1))
+            .tx(2, date(2025, 3, 5), -120_000, Some(2))
+            .tx(2, date(2025, 3, 12), -79_772, Some(2))
+            .tx(1, date(2025, 3, 31), -199_772, Some(5))
+            .build();
+        let month = cashflow_month(&s, march(), None);
+        assert_eq!(month.total_out, Money::from_cents(199_772));
+        assert_eq!(month.total_in, Money::from_cents(300_000));
+        assert_eq!(amount(&month.expenses, Some(5)), None);
+        assert_eq!(
+            month.days[30].spent,
+            Money::ZERO,
+            "no spike on the debit day"
+        );
+
+        let in_out =
+            crate::analytics::recap::in_out_between(&s, date(2025, 3, 1), date(2025, 3, 31), None);
+        assert_eq!(in_out.spending, Money::from_cents(199_772));
+        assert_eq!(in_out.savings, Money::from_cents(100_228));
+    }
+
+    /// From one's own account to a joint account: nothing, for the household or for one
+    /// owner (it used to be 250 € of spending for Alex, his share given to the joint account).
+    #[test]
+    fn a_transfer_to_a_joint_account_is_neither_income_nor_spending() {
+        let s = base()
+            .category(5, "Virements")
+            .category_flags(5, false, false, true)
+            .tx(1, date(2025, 3, 10), -50_000, Some(5))
+            .tx(2, date(2025, 3, 10), 50_000, Some(5))
+            .build();
+        for owner in [None, Some(1), Some(2)] {
+            let month = cashflow_month(&s, march(), owner);
+            assert_eq!(month.total_in, Money::ZERO, "{owner:?}");
+            assert_eq!(month.total_out, Money::ZERO, "{owner:?}");
+            let in_out = crate::analytics::recap::in_out_between(
+                &s,
+                date(2025, 3, 1),
+                date(2025, 3, 31),
+                owner,
+            );
+            assert_eq!(in_out.spending, Money::ZERO, "{owner:?}");
+            assert_eq!(in_out.income, Money::ZERO, "{owner:?}");
+        }
     }
 
     fn amount(items: &[FlowItem], category: CategoryKey) -> Option<i64> {
