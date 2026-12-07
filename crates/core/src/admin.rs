@@ -229,6 +229,68 @@ pub const SUGGESTED_BANKS: &[&str] = &[
     "Société Générale",
 ];
 
+/// A category created with a new database, so the first import already has categories to
+/// choose from. `key`: the i18n key of its name, translated in the app's language.
+#[derive(Debug, Clone, Copy)]
+pub struct StarterCategory {
+    pub key: &'static str,
+    pub fixed_charge: bool,
+    pub income: bool,
+    pub transfer: bool,
+    pub investment: bool,
+}
+
+const fn starter(key: &'static str) -> StarterCategory {
+    StarterCategory {
+        key,
+        fixed_charge: false,
+        income: false,
+        transfer: false,
+        investment: false,
+    }
+}
+
+/// Categories created with the first owner of a new database (welcome page).
+pub const STARTER_CATEGORIES: &[StarterCategory] = &[
+    StarterCategory {
+        income: true,
+        ..starter("starter_category.salary")
+    },
+    StarterCategory {
+        income: true,
+        ..starter("starter_category.other_income")
+    },
+    StarterCategory {
+        fixed_charge: true,
+        ..starter("starter_category.housing")
+    },
+    StarterCategory {
+        fixed_charge: true,
+        ..starter("starter_category.insurance")
+    },
+    StarterCategory {
+        fixed_charge: true,
+        ..starter("starter_category.subscriptions")
+    },
+    starter("starter_category.groceries"),
+    starter("starter_category.restaurants"),
+    starter("starter_category.transport"),
+    starter("starter_category.health"),
+    starter("starter_category.leisure"),
+    starter("starter_category.shopping"),
+    starter("starter_category.travel"),
+    starter("starter_category.taxes"),
+    starter("starter_category.bank_fees"),
+    StarterCategory {
+        investment: true,
+        ..starter("starter_category.savings")
+    },
+    StarterCategory {
+        transfer: true,
+        ..starter("starter_category.transfers")
+    },
+];
+
 /// Longest owner name.
 pub const OWNER_NAME_MAX: usize = 60;
 
@@ -322,6 +384,17 @@ mod tests {
     use crate::model::{AccountType, AssetType, TradeSide};
     use crate::ownership::sole_owner;
     use crate::test_support::SnapshotBuilder;
+
+    #[test]
+    fn starter_categories_cover_income_savings_and_transfers() {
+        let keys: std::collections::BTreeSet<_> =
+            STARTER_CATEGORIES.iter().map(|c| c.key).collect();
+        assert_eq!(keys.len(), STARTER_CATEGORIES.len(), "keys are unique");
+        assert!(STARTER_CATEGORIES.iter().any(|c| c.income));
+        assert!(STARTER_CATEGORIES.iter().any(|c| c.investment));
+        assert!(STARTER_CATEGORIES.iter().any(|c| c.transfer));
+        assert!(STARTER_CATEGORIES.iter().any(|c| c.fixed_charge));
+    }
 
     fn snapshot() -> Snapshot {
         SnapshotBuilder::new()

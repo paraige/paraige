@@ -53,6 +53,9 @@ pub struct CsvFormatPage {
     loaded: bool,
     /// Sample to load once the page is ready (wizard opened from the import).
     initial_sample: Option<std::path::PathBuf>,
+    /// Wizard opened from the import of this file: saving (or leaving) goes back to it, so the
+    /// file is imported with the new format without being chosen again.
+    return_to_import: Option<std::path::PathBuf>,
     _data: Subscription,
 }
 
@@ -108,6 +111,7 @@ impl CsvFormatPage {
         cx: &mut Context<Self>,
     ) -> Self {
         let mut page = Self::create(bank_id, None, Some(1), window, cx);
+        page.return_to_import = sample.clone();
         page.initial_sample = sample;
         if page.loaded {
             page.load_initial_sample(window, cx);
@@ -139,6 +143,7 @@ impl CsvFormatPage {
             fields,
             loaded: false,
             initial_sample: None,
+            return_to_import: None,
             // The snapshot may still be loading (start page): the format is read when it comes.
             _data: cx.observe_global_in::<AppData>(window, |page, window, cx| {
                 if !page.loaded {
@@ -371,6 +376,7 @@ impl CsvFormatPage {
         let json = compiled.format.to_json_pretty();
         let (bank_id, row_id, enabled) = (self.bank_id, self.row_id, self.enabled);
         let format_id = compiled.format.id.clone();
+        let after_save = self.leave_route();
         let existing =
             row_id.and_then(|id| snapshot.csv_formats.iter().find(|r| r.id == id).cloned());
         self.saved = (json.clone(), enabled);
@@ -405,14 +411,23 @@ impl CsvFormatPage {
             },
             move |_, cx| {
                 feedback::notify_success(cx, tr("csv_format.saved"));
-                app_state::navigate_to(Route::AdminBankDetail { id: bank_id }, cx);
+                app_state::navigate_to(after_save, cx);
             },
         );
     }
 
-    /// Back to the bank page, after confirmation if there are unsaved changes.
+    /// Where saving or leaving goes: the import of the sample file when the wizard was opened
+    /// from it, otherwise the bank page.
+    fn leave_route(&self) -> Route {
+        match &self.return_to_import {
+            Some(path) => Route::ImportPreview { path: path.clone() },
+            None => Route::AdminBankDetail { id: self.bank_id },
+        }
+    }
+
+    /// Back to the bank page (or to the import), after confirmation if there are unsaved changes.
     pub(super) fn leave(&self, window: &mut Window, cx: &mut App) {
-        let route = Route::AdminBankDetail { id: self.bank_id };
+        let route = self.leave_route();
         if !self.is_dirty() {
             app_state::navigate_to(route, cx);
             return;
@@ -769,7 +784,10 @@ impl Render for CsvFormatPage {
         } else {
             actions = actions.child(cancel);
         }
-        let page_view = layout::page(cx, title, actions, content);
+        // Each wizard step starts at the top of the page.
+        let scroll_id =
+            gpui_kit::ElementId::NamedInteger("page-content".into(), self.step.unwrap_or(0) as u64);
+        let page_view = layout::page_scrolled(cx, title, actions, content, scroll_id);
         // A CSV file dropped anywhere on the page becomes the sample.
         div()
             .id("csv-format-page")

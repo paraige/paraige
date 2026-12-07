@@ -462,10 +462,14 @@ impl AccountForm {
         let owners = cx.new(|cx| OwnershipEditor::new(&initial_owners, window, cx));
         let bank = forms::choice_select(
             forms::bank_choices(&snapshot),
-            existing
-                .as_ref()
-                .and_then(|account| account.bank_id)
-                .map(Some),
+            match &existing {
+                Some(account) => account.bank_id.map(Some),
+                // A new account, a single bank: most likely that one.
+                None => match snapshot.banks.as_slice() {
+                    [only] => Some(Some(only.id)),
+                    _ => None,
+                },
+            },
             window,
             cx,
         );

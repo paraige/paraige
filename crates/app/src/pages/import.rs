@@ -457,19 +457,20 @@ impl Render for ImportPage {
                     .truncate()
                     .child(format!("{} {dir}", tr("import.folder_label")))
             }))
-            .child(
+            // No folder yet: the page itself offers to choose one, "Change folder" would be odd.
+            .children(dir.is_some().then(|| {
                 Button::new("import-change-folder")
                     .label(tr("import.change_folder"))
                     .small()
-                    .on_click(|_, _, cx| choose_folder(cx)),
-            )
-            .child(
+                    .on_click(|_, _, cx| choose_folder(cx))
+            }))
+            .children(dir.is_some().then(|| {
                 Button::new("import-refresh")
                     .icon(IconName::RefreshCw)
                     .small()
-                    .disabled(dir.is_none() || self.scanning)
-                    .on_click(cx.listener(|this, _, _, cx| this.start_scan(cx))),
-            )
+                    .disabled(self.scanning)
+                    .on_click(cx.listener(|this, _, _, cx| this.start_scan(cx)))
+            }))
             .children(crate::bank_sync::sync_all_button(cx))
             .child(
                 Button::new("import-file")

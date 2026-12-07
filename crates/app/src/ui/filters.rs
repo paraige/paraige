@@ -62,8 +62,13 @@ pub fn owner_filter(
     selected: Option<OwnerId>,
     on_change: impl Fn(&Option<OwnerId>, &mut Window, &mut App) + 'static,
 ) -> Div {
+    let owners = &app_state::data(cx).snapshot.owners;
+    // A single owner: "All" and that owner are the same, nothing to choose.
+    if owners.len() <= 1 && selected.is_none() {
+        return div();
+    }
     let mut choices = vec![(None, tr("common.all"))];
-    for owner in &app_state::data(cx).snapshot.owners {
+    for owner in owners {
         choices.push((Some(owner.id), owner.display_name.clone().into()));
     }
     labelled(

@@ -23,6 +23,18 @@ pub fn page(
     actions: impl IntoElement,
     content: impl IntoElement,
 ) -> Div {
+    page_scrolled(cx, title, actions, content, "page-content".into())
+}
+
+/// `page` whose scrolling content has the id `scroll_id`: a new id starts at the top again
+/// (the steps of a wizard).
+pub fn page_scrolled(
+    cx: &App,
+    title: impl Into<SharedString>,
+    actions: impl IntoElement,
+    content: impl IntoElement,
+    scroll_id: ElementId,
+) -> Div {
     let title = title.into();
     v_flex()
         .size_full()
@@ -50,7 +62,7 @@ pub fn page(
         )
         .child(
             div()
-                .id("page-content")
+                .id(scroll_id)
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
@@ -156,6 +168,16 @@ pub fn collapsible_card(
         .bg(cx.theme().background)
         .child(header);
     if open { card.child(body) } else { card }
+}
+
+/// A warning above a page's content (pale warning background).
+pub fn banner(cx: &App, text: impl Into<SharedString>) -> Div {
+    div()
+        .p_3()
+        .rounded_md()
+        .bg(cx.theme().warning.opacity(0.12))
+        .text_sm()
+        .child(text.into())
 }
 
 pub fn section_title(cx: &App, title: impl Into<SharedString>) -> Div {

@@ -4,7 +4,10 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
-use gpui_kit::{Context, Div, FontWeight, ParentElement as _, Styled as _, Window, div, px};
+use gpui_kit::{
+    Context, Div, FontWeight, InteractiveElement as _, ParentElement as _,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+};
 
 use super::editor::CsvFormatPage;
 use crate::i18n::tr;
@@ -21,11 +24,23 @@ pub const STEPS: [&str; 5] = [
 impl CsvFormatPage {
     /// Whether "Suivant" is allowed from the current step.
     fn can_go_on(&self) -> bool {
-        match self.step {
-            Some(1) => self.sample.is_some(),
-            Some(2) => self.role_error.is_none(),
+        self.can_leave(self.step.unwrap_or(1))
+    }
+
+    /// Whether `step` is complete enough to go past it.
+    fn can_leave(&self, step: usize) -> bool {
+        match step {
+            1 => self.sample.is_some(),
+            2 => self.role_error.is_none(),
             _ => true,
         }
+    }
+
+    /// A step can be reached by clicking its pill: any earlier one, a later one when every
+    /// step before it is complete.
+    fn can_reach(&self, target: usize) -> bool {
+        let current = self.step.unwrap_or(1);
+        target <= current || (current..target).all(|step| self.can_leave(step))
     }
 
     fn step_bar(&self, cx: &mut Context<Self>) -> Div {
@@ -43,23 +58,36 @@ impl CsvFormatPage {
             if index > 0 {
                 bar = bar.child(div().w(px(24.)).h(px(1.)).bg(cx.theme().border));
             }
-            bar = bar.child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .px_3()
-                    .py_1()
-                    .rounded_full()
-                    .bg(bg)
-                    .text_color(fg)
-                    .text_sm()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(number.to_string()),
-                    )
-                    .child(tr(key)),
-            );
+            let reachable = number != current && self.can_reach(number);
+            let hover = cx.theme().primary.opacity(0.25);
+            let mut pill = h_flex()
+                .id(("wizard-step", number))
+                .gap_2()
+                .items_center()
+                .px_3()
+                .py_1()
+                .rounded_full()
+                .bg(bg)
+                .text_color(fg)
+                .text_sm()
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(number.to_string()),
+                )
+                .child(tr(key));
+            if reachable {
+                pill = pill
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(hover))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.can_reach(number) {
+                            this.step = Some(number);
+                            cx.notify();
+                        }
+                    }));
+            }
+            bar = bar.child(pill);
         }
         bar
     }

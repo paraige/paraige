@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::analytics::recap::in_out_between;
 use crate::analytics::{loans, valuation};
-use crate::dates::{YearMonth, add_months};
+use crate::dates::{YearMonth, add_days, add_months};
 use crate::ids::OwnerId;
 use crate::model::AssetType;
 use crate::ownership;
@@ -100,11 +100,24 @@ pub struct ProjectionInputs {
     pub measured_from: Date,
     pub measured_to: Date,
     pub measured_savings: Money,
+    /// Months of the measured period with at least one transaction, and its income: with
+    /// fewer than 3 months or no income, the measured savings mean little (new database).
+    pub measured_months_with_data: u32,
+    pub measured_income: Money,
     pub monthly_savings: Money,
     pub savings_measured: bool,
     pub invested_share: f64,
     pub share_measured: bool,
     pub loans: Vec<LoanEnd>,
+}
+
+impl ProjectionInputs {
+    /// The savings are measured (not typed) over too little: fewer than 3 months of
+    /// transactions, or no income at all (salary not imported or not categorized).
+    pub fn thin_history(&self) -> bool {
+        self.savings_measured
+            && (self.measured_months_with_data < 3 || !self.measured_income.is_positive())
+    }
 }
 
 /// One month of a path, in today's euros.
@@ -202,6 +215,14 @@ pub fn inputs(s: &Snapshot, params: &ProjectionParams, today: Date) -> Projectio
     // What accumulated on the accounts: the principal repaid left them too.
     let accumulated = in_out.savings - in_out.loan_principal;
     let measured_savings = Money::from_cents(accumulated.cents() / i64::from(in_out.months));
+    let measured_months_with_data = s
+        .txs
+        .range(measured_from, add_days(measured_to, 1))
+        .iter()
+        .filter(|tx| s.account_share(tx.account_id, owner).is_some())
+        .map(|tx| YearMonth::of(tx.booking_date))
+        .collect::<std::collections::BTreeSet<_>>()
+        .len() as u32;
 
     let loans: Vec<LoanEnd> = s
         .loans
@@ -235,6 +256,8 @@ pub fn inputs(s: &Snapshot, params: &ProjectionParams, today: Date) -> Projectio
         measured_from,
         measured_to,
         measured_savings,
+        measured_months_with_data,
+        measured_income: in_out.income,
         monthly_savings: params.monthly_savings.unwrap_or(measured_savings),
         savings_measured: params.monthly_savings.is_none(),
         invested_share: params
@@ -449,5 +472,27 @@ mod tests {
         assert_eq!(inputs.measured_to, date(2026, 11, 30));
         assert_eq!(inputs.measured_savings, Money::from_cents(50_000));
         assert!(inputs.savings_measured);
+        assert_eq!(inputs.measured_months_with_data, 12);
+        assert!(!inputs.thin_history());
+    }
+
+    #[test]
+    fn little_data_is_flagged() {
+        // One month of card spending, no income: the measured savings mean little.
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, AccountType::Card)
+            .category(2, "Courses")
+            .tx_desc(1, date(2026, 11, 5), -150_000, Some(2), "COURSES")
+            .build();
+        let measured = inputs(&s, &params(10), date(2026, 12, 2));
+        assert_eq!(measured.measured_months_with_data, 1);
+        assert!(measured.thin_history());
+        // Savings typed by hand: nothing measured, nothing to flag.
+        let typed = ProjectionParams {
+            monthly_savings: Some(Money::from_cents(50_000)),
+            ..params(10)
+        };
+        assert!(!inputs(&s, &typed, date(2026, 12, 2)).thin_history());
     }
 }

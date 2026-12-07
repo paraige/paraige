@@ -33,6 +33,19 @@ pub fn insert(conn: &Connection, name: &str) -> anyhow::Result<CategoryId> {
     Ok(conn.last_insert_rowid())
 }
 
+/// New category with its flags (`category.id` is ignored).
+pub fn insert_with_flags(conn: &Connection, category: &Category) -> anyhow::Result<CategoryId> {
+    let id = insert(conn, &category.name)?;
+    update(
+        conn,
+        &Category {
+            id,
+            ..category.clone()
+        },
+    )?;
+    Ok(id)
+}
+
 pub fn update(conn: &Connection, category: &Category) -> anyhow::Result<()> {
     let changed = conn.execute(
         "UPDATE tx_category

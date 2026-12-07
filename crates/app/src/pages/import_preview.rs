@@ -8,7 +8,7 @@ use std::sync::Arc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::select::{Select, SelectEvent};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
@@ -21,11 +21,14 @@ use paraige_core::categorize::{Proposal, Reason, normalize};
 use paraige_core::csv_import::{
     BalanceMode, CompiledFormat, ParseOutput, decode, detect_format, parse_text,
 };
+use paraige_core::dates;
 use paraige_core::ids::{AccountId, BankId, CategoryId, CsvFormatRowId};
 use paraige_core::import::{
     ImportPlan, already_imported, balance_gap, file_sha1, plan_import, plan_statement,
 };
-use paraige_core::model::{ImportBatch, MatchType, NewImportBatch, NewTx};
+use paraige_core::model::{
+    BalancePoint, BalanceSource, ImportBatch, MatchType, NewImportBatch, NewTx,
+};
 use paraige_core::settings::Locale;
 use paraige_core::snapshot::Snapshot;
 use paraige_core::statement::{self, DateOrder, Statement, StatementFile, StatementKind};
@@ -120,6 +123,10 @@ pub struct ImportPreviewPage {
     /// rebuilding the rows never drops the account subscription (0.3.0: the account chosen by
     /// hand was not taken, "Choose the account" stayed).
     _row_subscriptions: Vec<Subscription>,
+    /// Current balance typed by hand, when neither the file nor the account has one: saved
+    /// with the import (manual balance, today), so the account and the net worth are not empty.
+    current_balance: Entity<InputState>,
+    current_balance_error: Option<SharedString>,
 }
 
 fn bank_choices(s: &Snapshot) -> Vec<Choice> {
@@ -143,20 +150,49 @@ fn format_choices(formats: &Formats, bank: Option<BankId>) -> Vec<Choice> {
 fn account_choices(s: &Snapshot, bank: Option<BankId>, cx: &App) -> Vec<Choice> {
     let today = paraige_core::dates::today();
     let locale = crate::ui::locale(cx);
+    let choice = |account: &paraige_core::model::Account, with_bank: bool| {
+        let name = if with_bank {
+            s.account_label(account.id)
+        } else {
+            account.name.clone()
+        };
+        Choice::new(
+            format!(
+                "{name} ({})",
+                forms::owners_label(s, &account.owners, locale)
+            ),
+            Some(account.id),
+        )
+    };
+    let open = || {
+        s.accounts
+            .iter()
+            .filter(|account| account.is_open_at(today))
+    };
+    let Some(bank) = bank else {
+        return open().map(|account| choice(account, false)).collect();
+    };
+    // The bank's accounts first, then every other open account (named with its bank): an
+    // account without bank, or recorded under another bank, can still receive the file.
+    open()
+        .filter(|account| account.bank_id == Some(bank))
+        .map(|account| choice(account, false))
+        .chain(
+            open()
+                .filter(|account| account.bank_id != Some(bank))
+                .map(|account| choice(account, true)),
+        )
+        .collect()
+}
+
+/// Open accounts of `bank`: the one preselected when it is alone.
+fn bank_account_ids(s: &Snapshot, bank: Option<BankId>) -> Vec<AccountId> {
+    let today = paraige_core::dates::today();
     s.accounts
         .iter()
-        .filter(|account| bank.is_none_or(|bank| account.bank_id == Some(bank)))
         .filter(|account| account.is_open_at(today))
-        .map(|account| {
-            Choice::new(
-                format!(
-                    "{} ({})",
-                    account.name,
-                    forms::owners_label(s, &account.owners, locale)
-                ),
-                Some(account.id),
-            )
-        })
+        .filter(|account| bank.is_some() && account.bank_id == bank)
+        .map(|account| account.id)
         .collect()
 }
 
@@ -236,6 +272,21 @@ impl ImportPreviewPage {
         let formats = enabled_formats(&snapshot);
         let file = LoadedFile::read(&path).map_err(|error| format!("{error:#}"));
         let rule_pattern = text_input("", "", window, cx);
+        let current_balance = text_input(
+            "",
+            paraige_core::format::amount_example(crate::ui::locale(cx)),
+            window,
+            cx,
+        );
+        let balance_subscription = cx.subscribe(
+            &current_balance,
+            |this: &mut Self, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.current_balance_error = None;
+                    cx.notify();
+                }
+            },
+        );
         let rule_category =
             forms::choice_select(forms::category_choices(&snapshot), None, window, cx);
         let mut empty = || forms::choice_select(Vec::new(), None, window, cx);
@@ -288,7 +339,9 @@ impl ImportPreviewPage {
                 },
             )],
             _select_subscriptions: Vec::new(),
-            _row_subscriptions: Vec::new(),
+            _row_subscriptions: vec![balance_subscription],
+            current_balance,
+            current_balance_error: None,
         };
         page.detect(cx);
         page.rebuild_selects(window, cx);
@@ -383,12 +436,19 @@ impl ImportPreviewPage {
             .map(|(id, _, format)| (*id, format.as_ref()))
             .collect();
         self.format_row = detect_format(&file.bytes, &candidates).best;
-        self.bank_id = self.format_row.and_then(|row| {
-            self.formats
-                .iter()
-                .find(|(id, _, _)| *id == row)
-                .map(|(_, bank, _)| *bank)
-        });
+        self.bank_id = self
+            .format_row
+            .and_then(|row| {
+                self.formats
+                    .iter()
+                    .find(|(id, _, _)| *id == row)
+                    .map(|(_, bank, _)| *bank)
+            })
+            // Unknown file, a single bank: it is the one (its format is still to create).
+            .or_else(|| match app_state::data(cx).snapshot.banks.as_slice() {
+                [only] => Some(only.id),
+                _ => None,
+            });
         self.account_id = self.preselected_account(cx);
     }
 
@@ -417,8 +477,8 @@ impl ImportPreviewPage {
                     .copied()
             })
             .filter(|id| accounts.iter().any(|choice| choice.value == Some(*id)));
-        remembered.or(match accounts.as_slice() {
-            [only] => only.value,
+        remembered.or(match bank_account_ids(snapshot, self.bank_id).as_slice() {
+            [only] => Some(*only),
             _ => None,
         })
     }
@@ -746,13 +806,38 @@ impl ImportPreviewPage {
             tx_count: 0,
         };
         let balances = plan.balance_points.clone();
+        // The current balance typed by hand (only offered when the file has none).
+        let typed = self.current_balance.read(cx).value().trim().to_string();
+        let current_balance = if balances.is_empty() && !typed.is_empty() {
+            match Money::parse_user_input(&typed) {
+                Ok(amount) => Some(BalancePoint {
+                    account_id,
+                    date: dates::today(),
+                    amount,
+                    source: BalanceSource::Manual,
+                    import_batch_id: None,
+                }),
+                Err(error) => {
+                    self.current_balance_error = Some(tr(error.i18n_key()));
+                    cx.notify();
+                    return;
+                }
+            }
+        } else {
+            None
+        };
         let path = self.path.clone();
         app_state::run_write_then(
             cx,
             tr("import.failed"),
             move |db| {
                 db.write(|conn| {
-                    paraige_store::imports::commit_import(conn, &batch, &txs, &balances)
+                    let done =
+                        paraige_store::imports::commit_import(conn, &batch, &txs, &balances)?;
+                    if let Some(point) = &current_balance {
+                        paraige_store::balances::upsert(conn, point)?;
+                    }
+                    Ok(done)
                 })
             },
             move |(_, count), cx| {
@@ -816,11 +901,19 @@ impl ImportPreviewPage {
             Some(version) => format!("{} {version}", kind.label()),
             None => kind.label().to_string(),
         };
-        let mut row = h_flex().gap_3().items_end().flex_wrap().child(
+        // Labels aligned at the top; the format's name as tall as a small select.
+        let mut row = h_flex().gap_3().items_start().flex_wrap().child(
             v_flex()
                 .gap_1()
                 .child(div().text_xs().text_color(muted).child(tr("import.format")))
-                .child(div().font_weight(FontWeight::SEMIBOLD).pb_1().child(title)),
+                .child(
+                    div()
+                        .h(px(28.))
+                        .flex()
+                        .items_center()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title),
+                ),
         );
         if file.as_ref().is_some_and(|f| f.statements.len() > 1) {
             row = row.child(field(tr("import.statement"), &self.statement_select, 300.));
@@ -1046,6 +1139,51 @@ impl ImportPreviewPage {
                     .child(div().text_color(cx.theme().muted_foreground).child(balance)),
             )
             .children(gap.map(|gap| div().text_xs().text_color(cx.theme().warning).child(gap)))
+            .children(self.render_current_balance(plan, &snapshot, cx))
+    }
+
+    /// Neither the file nor the account has a balance: without one, the account stays at "—"
+    /// and counts for nothing in the net worth. Offers to type the balance shown by the bank.
+    fn render_current_balance(
+        &self,
+        plan: &ImportPlan,
+        snapshot: &Snapshot,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        let account_id = self.account_id?;
+        if !plan.balance_points.is_empty() || !snapshot.balances_of(account_id).is_empty() {
+            return None;
+        }
+        Some(
+            v_flex()
+                .mt_2()
+                .p_2()
+                .gap_1()
+                .rounded_md()
+                .border_1()
+                .border_color(cx.theme().border)
+                .child(
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr("import.current_balance_help")),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(tr("import.current_balance"))
+                        .child(
+                            div()
+                                .w(px(160.))
+                                .child(Input::new(&self.current_balance).small()),
+                        ),
+                )
+                .children(
+                    self.current_balance_error
+                        .clone()
+                        .map(|error| div().text_color(cx.theme().danger).child(error)),
+                ),
+        )
     }
 
     fn render_rule(&self, cx: &mut Context<Self>) -> Div {
@@ -1349,40 +1487,47 @@ impl ImportPreviewPage {
         v_flex()
             .gap_4()
             .children(probable_card)
-            .child(layout::card(cx, Some(to_check_title.into()), to_check_rows))
-            .child(layout::card(
-                cx,
-                Some(automatic_title.into()),
-                automatic_rows,
-            ))
-            .child(layout::collapsible_card(
-                cx,
-                "import-duplicates",
-                rust_i18n::t!("import.duplicates", count = duplicates.len()).into_owned(),
-                self.show_duplicates,
-                move |_, cx| {
-                    let _ = page.update(cx, |this, cx| {
-                        this.show_duplicates = !this.show_duplicates;
-                        cx.notify();
-                    });
-                },
-                None,
-                duplicates_list,
-            ))
-            .child(layout::collapsible_card(
-                cx,
-                "import-skipped",
-                rust_i18n::t!("import.skipped", count = plan.skipped.len()).into_owned(),
-                self.show_skipped,
-                move |_, cx| {
-                    let _ = page2.update(cx, |this, cx| {
-                        this.show_skipped = !this.show_skipped;
-                        cx.notify();
-                    });
-                },
-                None,
-                skipped_list(cx, &plan.skipped),
-            ))
+            // Empty groups are not shown ("Categorized automatically (0)" on a new database).
+            .children(
+                (!to_check.is_empty())
+                    .then(|| layout::card(cx, Some(to_check_title.into()), to_check_rows)),
+            )
+            .children(
+                (!automatic.is_empty())
+                    .then(|| layout::card(cx, Some(automatic_title.into()), automatic_rows)),
+            )
+            .children((!duplicates.is_empty()).then(|| {
+                layout::collapsible_card(
+                    cx,
+                    "import-duplicates",
+                    rust_i18n::t!("import.duplicates", count = duplicates.len()).into_owned(),
+                    self.show_duplicates,
+                    move |_, cx| {
+                        let _ = page.update(cx, |this, cx| {
+                            this.show_duplicates = !this.show_duplicates;
+                            cx.notify();
+                        });
+                    },
+                    None,
+                    duplicates_list,
+                )
+            }))
+            .children((!plan.skipped.is_empty()).then(|| {
+                layout::collapsible_card(
+                    cx,
+                    "import-skipped",
+                    rust_i18n::t!("import.skipped", count = plan.skipped.len()).into_owned(),
+                    self.show_skipped,
+                    move |_, cx| {
+                        let _ = page2.update(cx, |this, cx| {
+                            this.show_skipped = !this.show_skipped;
+                            cx.notify();
+                        });
+                    },
+                    None,
+                    skipped_list(cx, &plan.skipped),
+                )
+            }))
     }
 }
 
@@ -1496,14 +1641,27 @@ impl Render for ImportPreviewPage {
         }
 
         let mut footer = h_flex().gap_2().justify_end().items_center();
-        if self.account_id.is_none() {
+        // What is missing first: the format of a CSV file, then the account.
+        let missing = if self.format_row.is_none() && !self.is_statement() {
+            Some(tr("import.choose_format"))
+        } else if self.account_id.is_none() {
+            Some(tr("import.choose_account"))
+        } else {
+            None
+        };
+        if let Some(missing) = missing {
             footer = footer.child(
                 div()
                     .text_sm()
                     .text_color(cx.theme().warning)
-                    .child(tr("import.choose_account")),
+                    .child(missing),
             );
         }
+        let import_label = if self.plan.is_some() {
+            rust_i18n::t!("import.import_n", count = count).into_owned()
+        } else {
+            tr("import.import_button").to_string()
+        };
         footer = footer
             .child(
                 Button::new("import-cancel")
@@ -1513,7 +1671,7 @@ impl Render for ImportPreviewPage {
             )
             .child(
                 Button::new("import-go")
-                    .label(rust_i18n::t!("import.import_n", count = count).into_owned())
+                    .label(import_label)
                     .primary()
                     .disabled(!can_import || count == 0)
                     .on_click(cx.listener(|this, _, _, cx| this.import(cx))),

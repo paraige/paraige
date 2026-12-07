@@ -697,8 +697,27 @@ impl Render for ProjectionPage {
         let composition = self.render_composition(cx);
         let target = self.render_target(cx);
         let assumptions = self.render_assumptions(cx);
+        let inputs = &self.projection.inputs;
+        let thin = inputs.thin_history().then(|| {
+            let mut text = vec![tr("projection.thin_history").to_string()];
+            if inputs.measured_months_with_data < 3 {
+                text.push(
+                    rust_i18n::t!(
+                        "projection.thin_months",
+                        months = inputs.measured_months_with_data
+                    )
+                    .into_owned(),
+                );
+            }
+            if !inputs.measured_income.is_positive() {
+                text.push(tr("projection.thin_income").to_string());
+            }
+            text.push(tr("projection.thin_typed").to_string());
+            layout::banner(cx, text.join(" "))
+        });
         let content = v_flex()
             .gap_4()
+            .children(thin)
             .child(hero)
             .child(layout::grid2_weighted(window, composition, target, 3., 2.))
             .child(assumptions)

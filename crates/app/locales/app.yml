@@ -2041,11 +2041,11 @@ csv_format.section.roles:
   fr: "Rôle des colonnes"
   en: "Column roles"
 csv_format.id:
-  fr: "Identifiant"
-  en: "Identifier"
+  fr: "Nom du format"
+  en: "Format name"
 csv_format.id_taken:
-  fr: "Cet identifiant est déjà utilisé par un autre format."
-  en: "This identifier is already used by another format."
+  fr: "Ce nom est déjà utilisé par un autre format."
+  en: "This name is already used by another format."
 csv_format.enabled:
   fr: "Actif"
   en: "Enabled"
@@ -2071,8 +2071,8 @@ csv_format.balance.latest_only:
   fr: "Dernier seulement"
   en: "Latest only"
 csv_format.balance_help:
-  fr: "Auto : si toutes les lignes ont le même solde, c'est le solde à la date d'export, et un seul point est créé (cas Boursobank)."
-  en: "Auto: if every row has the same balance, it is the balance on the export date, and a single point is created (Boursobank case)."
+  fr: "Auto : si toutes les lignes portent le même solde (certaines banques répètent le solde du jour sur chaque ligne), un seul solde est enregistré, à la date de l'export. Par ligne : chaque ligne donne le solde après le mouvement. Dernier seulement : seul le solde le plus récent est gardé."
+  en: "Auto: if every row has the same balance (some banks repeat the day's balance on each row), a single balance is saved, at the export date. Per row: each row gives the balance after the transaction. Latest only: only the most recent balance is kept."
 csv_format.delimiter:
   fr: "Séparateur de colonnes"
   en: "Column delimiter"
@@ -2119,8 +2119,8 @@ csv_format.pattern_unsupported:
   fr: "Motif non pris en charge"
   en: "Unsupported pattern"
 csv_format.patterns_help:
-  fr: "Motifs Java, essayés dans l'ordre : dd (jour), MM (mois), yyyy ou yy (année), HH:mm:ss (heure, ignorée). Ex. dd/MM/yyyy, yyyy-MM-dd."
-  en: "Java patterns, tried in order: dd (day), MM (month), yyyy or yy (year), HH:mm:ss (time, ignored). E.g. dd/MM/yyyy, yyyy-MM-dd."
+  fr: "Formes de date essayées dans l'ordre : dd = jour, MM = mois, yyyy = année sur 4 chiffres, yy = sur 2 chiffres (une heure HH:mm:ss est ignorée). Ex. dd/MM/yyyy pour 31/12/2026, yyyy-MM-dd pour 2026-12-31."
+  en: "Date shapes tried in order: dd = day, MM = month, yyyy = 4-digit year, yy = 2-digit year (a time HH:mm:ss is ignored). E.g. dd/MM/yyyy for 31/12/2026, yyyy-MM-dd for 2026-12-31."
 csv_format.default_value_date:
   fr: "Sans date de valeur, reprendre la date d'opération"
   en: "Without value date, use the booking date"
@@ -2218,14 +2218,14 @@ csv_format.transform.regex:
   fr: "Remplacer (expression)"
   en: "Replace (expression)"
 csv_format.transforms_help:
-  fr: "Appliquées dans l'ordre au libellé. Expressions en syntaxe Java ; $1 dans le remplacement reprend le groupe 1."
-  en: "Applied in order to the label. Java-syntax expressions; $1 in the replacement is group 1."
+  fr: "Appliquées dans l'ordre au libellé, pour le rendre plus lisible. Facultatif. Dans un remplacement, $1 reprend la partie entre les premières parenthèses de l'expression."
+  en: "Applied in order to the label, to make it more readable. Optional. In a replacement, $1 is the part matched by the first parentheses of the expression."
 csv_format.min_columns:
-  fr: "Colonnes min."
-  en: "Min. columns"
+  fr: "Nombre minimal de colonnes"
+  en: "Minimum number of columns"
 csv_format.max_columns:
-  fr: "Colonnes max."
-  en: "Max. columns"
+  fr: "Nombre maximal de colonnes"
+  en: "Maximum number of columns"
 csv_format.signature:
   fr: "Noms de colonnes caractéristiques"
   en: "Characteristic column names"
@@ -2248,8 +2248,8 @@ csv_format.place.transform:
   fr: "transformation %{n}"
   en: "transformation %{n}"
 csv_format.error.id:
-  fr: "Identifiant invalide : lettres majuscules, chiffres et _ uniquement"
-  en: "Invalid identifier: upper-case letters, digits and _ only"
+  fr: "Nom invalide : lettres majuscules, chiffres et _ uniquement (ex. MA_BANQUE_V1)"
+  en: "Invalid name: upper-case letters, digits and _ only (e.g. MY_BANK_V1)"
 csv_format.error.amount_column:
   fr: "Il faut une colonne montant, ou une colonne débit / crédit"
   en: "An amount column, or a debit / credit column, is needed"
@@ -3870,3 +3870,85 @@ account_assets.no_bank:
 account_assets.help:
   fr: "Ce compte vaut la valeur de ses actifs, aux derniers cours. Dans le patrimoine, ils comptent une seule fois, sous leur type (ETF, actions…) ; le solde de la banque n'est là que pour comparer. Un écart vient souvent d'espèces sur le compte, d'un achat pas encore saisi ou de cours d'un autre jour."
   en: "This account is worth the value of its assets, at the latest prices. In your wealth they count once, under their type (ETF, stocks…); the bank's balance is only there to compare. A gap often comes from cash in the account, a purchase not entered yet, or prices of another day."
+
+# --- Starter categories (created with the first owner) ------------------
+starter_category.salary:
+  fr: Salaire
+  en: Salary
+starter_category.other_income:
+  fr: Autres revenus
+  en: Other income
+starter_category.housing:
+  fr: Logement
+  en: Housing
+starter_category.insurance:
+  fr: Assurances
+  en: Insurance
+starter_category.subscriptions:
+  fr: Abonnements
+  en: Subscriptions
+starter_category.groceries:
+  fr: Courses
+  en: Groceries
+starter_category.restaurants:
+  fr: Restaurants
+  en: Restaurants
+starter_category.transport:
+  fr: Transports
+  en: Transport
+starter_category.health:
+  fr: Santé
+  en: Health
+starter_category.leisure:
+  fr: Loisirs
+  en: Leisure
+starter_category.shopping:
+  fr: Achats
+  en: Shopping
+starter_category.travel:
+  fr: Voyages
+  en: Travel
+starter_category.taxes:
+  fr: Impôts
+  en: Taxes
+starter_category.bank_fees:
+  fr: Frais bancaires
+  en: Bank fees
+starter_category.savings:
+  fr: Épargne
+  en: Savings
+starter_category.transfers:
+  fr: Virements internes
+  en: Internal transfers
+
+import.current_balance:
+  fr: "Solde actuel du compte :"
+  en: "Current balance of the account:"
+import.current_balance_help:
+  fr: "Ce compte n'a pas encore de solde et ce fichier n'en contient pas. Saisissez le solde affiché aujourd'hui par votre banque (facultatif) : sinon le compte reste à « — » et ne compte pas dans le patrimoine. Vous pourrez l'ajouter plus tard dans Administration › Comptes."
+  en: "This account has no balance yet and this file contains none. Type the balance your bank shows today (optional): otherwise the account stays at \"—\" and does not count in the net worth. You can add it later in Administration › Accounts."
+
+projection.thin_history:
+  fr: "Peu de données pour l'instant : la projection part de l'épargne mesurée sur les 12 derniers mois complets, elle peut donc être très pessimiste."
+  en: "Little data so far: the projection starts from the savings measured over the last 12 complete months, so it may be far too pessimistic."
+projection.thin_months:
+  fr: "Ces mois n'ont que %{months} mois de mouvements : importez plus d'historique."
+  en: "These months hold only %{months} month(s) of transactions: import more history."
+projection.thin_income:
+  fr: "Aucun revenu n'y est compté : importez le compte où arrive le salaire, et classez-le dans une catégorie de revenus (Salaire par exemple)."
+  en: "No income is counted: import the account the salary is paid into, and put it in an income category (Salary for example)."
+projection.thin_typed:
+  fr: "Vous pouvez aussi saisir vous-même votre épargne mensuelle dans les hypothèses ci-dessous."
+  en: "You can also type your monthly savings yourself in the hypotheses below."
+import.choose_format:
+  fr: "Choisissez ou créez le format du fichier"
+  en: "Choose or create the file's format"
+import.import_button:
+  fr: "Importer"
+  en: "Import"
+csv_format.id_help:
+  fr: "Le nom sous lequel ce format apparaît à l'import. Vous pouvez garder celui proposé."
+  en: "The name this format is shown under on import. You can keep the one suggested."
+csv_format.detection_help:
+  fr: "À l'import, Paraige reconnaît ce format grâce à ces indices. Les valeurs déduites de votre fichier conviennent en général : rien à changer."
+  en: "On import, Paraige recognizes this format from these clues. The values taken from your file usually fit: nothing to change."

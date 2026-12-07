@@ -507,6 +507,7 @@ impl CsvFormatPage {
                     Input::new(&self.fields.id),
                     id_error.as_ref(),
                 ))
+                .child(note(cx, tr("csv_format.id_help"), false))
                 .child(
                     Checkbox::new("format-enabled")
                         .label(tr("csv_format.enabled"))
@@ -1149,6 +1150,7 @@ impl CsvFormatPage {
             Some(tr("csv_format.section.detection")),
             v_flex()
                 .gap_3()
+                .child(note(cx, tr("csv_format.detection_help"), false))
                 .child(
                     h_flex()
                         .gap_3()

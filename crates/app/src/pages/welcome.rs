@@ -12,9 +12,10 @@ use gpui_kit::{
     SharedString, Styled as _, Window, div, px,
 };
 use paraige_core::Decimal;
-use paraige_core::admin::{self, SUGGESTED_BANKS};
-use paraige_core::model::{AccountType, NewAccount};
+use paraige_core::admin::{self, STARTER_CATEGORIES, SUGGESTED_BANKS};
+use paraige_core::model::{AccountType, Category, NewAccount};
 use paraige_core::ownership::sole_owner;
+use paraige_core::settings::Locale;
 use paraige_core::text::search_key;
 
 use crate::app_state;
@@ -37,22 +38,44 @@ pub struct Welcome {
     account_name: Entity<InputState>,
     account_type: ChoiceSelect,
     error: Option<(Step, &'static str)>,
+    /// Language the fields were built in: they are built again when it changes (the language
+    /// is often switched on this very page, before typing anything).
+    locale: Locale,
 }
 
 impl Welcome {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let types: Vec<Choice> = AccountType::ALL
-            .iter()
-            .enumerate()
-            .map(|(index, kind)| Choice::new(tr(kind.i18n_key()), Some(index as i64)))
-            .collect();
         Welcome {
             owner_name: text_input("", &tr("welcome.owner_placeholder"), window, cx),
             bank_name: text_input("", &tr("welcome.bank_placeholder"), window, cx),
             account_name: text_input(&tr("welcome.account_default"), "", window, cx),
-            account_type: forms::choice_select(types, Some(Some(0)), window, cx),
+            account_type: account_types(Some(0), window, cx),
             error: None,
+            locale: crate::ui::locale(cx),
         }
+    }
+
+    /// The language changed: placeholders, default account name and types in the new one;
+    /// what was typed is kept.
+    fn follow_locale(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let locale = crate::ui::locale(cx);
+        if locale == self.locale {
+            return;
+        }
+        let old_default =
+            rust_i18n::t!("welcome.account_default", locale = self.locale.code()).into_owned();
+        self.locale = locale;
+        let owner = self.owner_name.read(cx).value().to_string();
+        let bank = self.bank_name.read(cx).value().to_string();
+        let mut account = self.account_name.read(cx).value().to_string();
+        if account == old_default {
+            account = tr("welcome.account_default").to_string();
+        }
+        let kind = forms::selected_value(&self.account_type, cx).flatten();
+        self.owner_name = text_input(&owner, &tr("welcome.owner_placeholder"), window, cx);
+        self.bank_name = text_input(&bank, &tr("welcome.bank_placeholder"), window, cx);
+        self.account_name = text_input(&account, "", window, cx);
+        self.account_type = account_types(kind.or(Some(0)), window, cx);
     }
 
     fn create_owner(&mut self, cx: &mut Context<Self>) {
@@ -62,8 +85,31 @@ impl Welcome {
             Err(key) => self.error = Some((Step::Owner, key)),
             Ok(name) => {
                 self.error = None;
+                // A new database starts with a few categories, in the app's language, so the
+                // first import has something to choose besides "Uncategorized".
+                let starters: Vec<Category> = if snapshot.categories.is_empty() {
+                    STARTER_CATEGORIES
+                        .iter()
+                        .map(|starter| Category {
+                            id: 0,
+                            name: tr(starter.key).to_string(),
+                            fixed_charge: starter.fixed_charge,
+                            income: starter.income,
+                            transfer: starter.transfer,
+                            investment: starter.investment,
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 app_state::run_write(cx, tr("admin.save_failed"), move |db| {
-                    db.write(|conn| paraige_store::owners::insert(conn, &name).map(|_| ()))
+                    db.write(|conn| {
+                        paraige_store::owners::insert(conn, &name)?;
+                        for category in &starters {
+                            paraige_store::categories::insert_with_flags(conn, category)?;
+                        }
+                        Ok(())
+                    })
                 });
             }
         }
@@ -150,6 +196,16 @@ impl Welcome {
     }
 }
 
+/// The account types, in the current language.
+fn account_types(selected: Option<i64>, window: &mut Window, cx: &mut App) -> ChoiceSelect {
+    let types: Vec<Choice> = AccountType::ALL
+        .iter()
+        .enumerate()
+        .map(|(index, kind)| Choice::new(tr(kind.i18n_key()), Some(index as i64)))
+        .collect();
+    forms::choice_select(types, Some(selected), window, cx)
+}
+
 /// One step: its number (or a check once done), its title, its content.
 fn step(cx: &App, number: usize, done: bool, title: SharedString, body: AnyElement) -> Div {
     let marker = if done {
@@ -193,7 +249,8 @@ fn step(cx: &App, number: usize, done: bool, title: SharedString, body: AnyEleme
 }
 
 impl Render for Welcome {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.follow_locale(window, cx);
         let data = app_state::data(cx);
         let snapshot = data.snapshot.clone();
         let db_path = crate::paths::shown(data.db.path());
