@@ -114,7 +114,12 @@ pub struct ImportPreviewPage {
     show_skipped: bool,
     key: ViewKey,
     _subscriptions: Vec<Subscription>,
+    /// Statement, bank, format and account selects: replaced by `rebuild_selects`.
     _select_subscriptions: Vec<Subscription>,
+    /// Category select of each row: replaced by `rebuild_category_selects`. Kept apart, so that
+    /// rebuilding the rows never drops the account subscription (0.3.0: the account chosen by
+    /// hand was not taken, "Choose the account" stayed).
+    _row_subscriptions: Vec<Subscription>,
 }
 
 fn bank_choices(s: &Snapshot) -> Vec<Choice> {
@@ -283,6 +288,7 @@ impl ImportPreviewPage {
                 },
             )],
             _select_subscriptions: Vec::new(),
+            _row_subscriptions: Vec::new(),
         };
         page.detect(cx);
         page.rebuild_selects(window, cx);
@@ -658,9 +664,7 @@ impl ImportPreviewPage {
             selects.push(Some(select));
         }
         self.category_selects = selects;
-        // Keep the bank / format / account subscriptions, replace the row ones.
-        self._select_subscriptions.truncate(3);
-        self._select_subscriptions.extend(subscriptions);
+        self._row_subscriptions = subscriptions;
     }
 
     fn create_rule(&mut self, cx: &mut Context<Self>) {
