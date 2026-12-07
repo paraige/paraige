@@ -4,6 +4,7 @@
 #   dist/Paraige-X.Y.Z-macos-arm64.dmg        Paraige.app (assistant server inside), ad hoc signed
 #   dist/Paraige-X.Y.Z-linux-x86_64.tar.gz    paraige, paraige-mcp, .desktop file, icon (glibc 2.31+)
 #   dist/Paraige-X.Y.Z-windows-x86_64.zip     paraige.exe, paraige-mcp.exe (Windows 10/11)
+#   each with LICENSE and THIRD-PARTY-LICENSES.txt (packaging/third-party-licenses.sh)
 #   dist/SHA256SUMS
 #
 # Usage:
@@ -52,6 +53,7 @@ wants() { [[ " ${platforms[*]} " == *" $1 "* ]]; }
 [ "$(uname -s)" = Darwin ] || fail "build.sh runs on macOS (the Mac package needs it)"
 need() { command -v "$1" >/dev/null || fail "$1 not found. $2"; }
 need cargo "Install rustup: brew install rustup"
+need cargo-about "cargo install cargo-about --locked --features cli"
 if wants mac; then
   need cargo-packager "cargo install cargo-packager --locked"
 fi
@@ -85,6 +87,11 @@ mkdir -p "$DIST"
 STAGING=$(mktemp -d)
 trap 'rm -rf "$STAGING"' EXIT
 
+# Licenses of the components built into Paraige, shipped next to LICENSE in every package.
+step "Third-party licenses"
+LICENSES="$STAGING/THIRD-PARTY-LICENSES.txt"
+packaging/third-party-licenses.sh "$LICENSES"
+
 # ---------------------------------------------------------------------------------------------
 # macOS: Paraige.app (cargo-packager), ad hoc signature, then a .dmg with an Applications link.
 
@@ -93,6 +100,9 @@ build_mac() {
   cargo packager --release -p paraige --formats app
   local app="$ROOT/target/release/bundle/Paraige.app"
   [ -d "$app" ] || fail "$app was not produced"
+  # Before the signature, which covers the bundle's resources.
+  cp LICENSE "$app/Contents/Resources/LICENSE.txt"
+  cp "$LICENSES" "$app/Contents/Resources/THIRD-PARTY-LICENSES.txt"
   # Ad hoc signature: enough to run on Apple Silicon. Without a Developer ID certificate,
   # macOS asks for a confirmation at the first launch (README.md).
   codesign --force --deep --sign - "$app"
@@ -157,6 +167,7 @@ build_linux() {
   cp packaging/linux/paraige.desktop "$dir/"
   cp crates/app/assets/icon/icon.png "$dir/paraige.png"
   cp LICENSE "$dir/"
+  cp "$LICENSES" "$dir/THIRD-PARTY-LICENSES.txt"
   # No macOS metadata (._ files) in the archive; files owned by root.
   COPYFILE_DISABLE=1 tar -czf "$DIST/$name.tar.gz" -C "$STAGING" \
     --uid 0 --gid 0 --uname root --gname root "$name"
@@ -175,6 +186,7 @@ build_windows() {
   mkdir -p "$dir"
   cp "$bin/paraige.exe" "$bin/paraige-mcp.exe" "$dir/"
   cp LICENSE "$dir/LICENSE.txt"
+  cp "$LICENSES" "$dir/THIRD-PARTY-LICENSES.txt"
   (cd "$STAGING" && zip -qrX "$DIST/$name.zip" "$name")
 }
 
