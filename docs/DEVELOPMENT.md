@@ -293,7 +293,7 @@ The first build takes a few minutes (GPUI); later ones are fast.
 ## Publishing a release
 
 1. Bump `version` in `[workspace.package]` (`Cargo.toml`), and write what changed in `packaging/notes/X.Y.Z.md`
-   (French, then English in a `<details>` block, as `packaging/notes/0.3.0.md`).
+   (English first, then French in a `<details>` block, as `packaging/notes/0.3.0.md`).
 2. Performance: synthetic database of one million transactions (see below) with a release build; note the timings.
 3. `./build.sh`: fmt, clippy and tests, then the three packages in `dist/` (emptied each time):
    - `Paraige-X.Y.Z-macos-arm64.dmg`: `Paraige.app` (with `paraige-mcp` in `Contents/MacOS/`), ad hoc signed;
@@ -318,8 +318,8 @@ The first build takes a few minutes (GPUI); later ones are fast.
 - Repository `paraige/paraige` by default (`--repo OWNER/NAME` for another one). Tag `vX.Y.Z` from `Cargo.toml`,
   title "Paraige X.Y.Z", the four files of `dist/` attached.
 - Release notes: what changed, from `packaging/notes/X.Y.Z.md` for the version of `Cargo.toml` (or the `--notes`
-  file; without either, a warning), then `packaging/release-notes.md` (installation, in French and English;
-  `{{VERSION}}` is replaced).
+  file; without either, a warning), then `packaging/release-notes.md` (installation, in English and French;
+  `{{VERSION}}` is replaced). Release notes are in English first, French below in a `<details>` block.
 - Before publishing, the script checks:
   - the version's packages and `SHA256SUMS`;
   - that the repository has at least one commit (the tag must be put somewhere);

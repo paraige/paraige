@@ -43,21 +43,25 @@ pub struct AccountRow {
     /// No balance, or a balance older than `STALE_AFTER_DAYS` (never for an account holding
     /// assets: its value comes from their prices).
     pub stale: bool,
+    /// No balance yet (a new account, before a statement, a sync or "Ajouter un solde"): shown
+    /// with "—", after the others.
+    pub no_balance: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AccountsView {
-    /// Non-zero balances, largest first.
+    /// Non-zero balances, largest first, then the accounts without any balance yet.
     pub rows: Vec<AccountRow>,
     pub total: Money,
-    /// Open accounts whose balance is zero (not listed; an account without exchange rate is
-    /// listed).
+    /// Open accounts whose latest balance is zero (not listed; an account without any balance
+    /// yet, or without exchange rate, is listed).
     pub hidden_zero_count: usize,
     /// Types with at least one open account (for the owner filter): the type tabs.
     pub available_types: Vec<AccountType>,
     /// First day of the evolution chart.
     pub chart_start: Date,
-    /// One series per row, same order: values[i] is the value on `chart_start + i days`.
+    /// One series per row with a balance, same order: values[i] is the value on
+    /// `chart_start + i days`.
     pub series: Vec<(AccountId, Vec<Money>)>,
 }
 
@@ -79,8 +83,13 @@ pub fn accounts_view(
     let types = filter.account_type.map(|account_type| [account_type]);
     let values =
         valuation::account_values_at(s, today, filter.owner, types.as_ref().map(|t| &t[..]));
+    // An emptied account (latest balance 0: a savings account emptied, an old card) is hidden;
+    // a new one, without any balance yet, is listed: otherwise the accounts just created would
+    // be missing from the page.
     let empty = |value: &valuation::AccountValue| {
-        value.native.is_zero() && value.holdings.is_none_or(|holdings| holdings.is_zero())
+        value.as_of.is_some()
+            && value.native.is_zero()
+            && value.holdings.is_none_or(|holdings| holdings.is_zero())
     };
     let hidden_zero_count = values.iter().filter(|value| empty(value)).count();
     let mut rows: Vec<AccountRow> = values
@@ -101,10 +110,15 @@ pub fn accounts_view(
                 as_of: value.as_of,
                 blocked_until: account.blocked_until.filter(|until| *until > today),
                 stale: !holds_assets && value.as_of.is_none_or(|as_of| as_of < stale_before),
+                no_balance: !holds_assets && value.as_of.is_none(),
             })
         })
         .collect();
-    rows.sort_by(|a, b| b.value.cmp(&a.value).then(a.account_id.cmp(&b.account_id)));
+    rows.sort_by(|a, b| {
+        (a.no_balance.cmp(&b.no_balance))
+            .then(b.value.cmp(&a.value))
+            .then(a.account_id.cmp(&b.account_id))
+    });
     let total = rows.iter().map(|row| row.value).sum();
 
     let first_balance = rows
@@ -112,8 +126,10 @@ pub fn accounts_view(
         .filter_map(|row| first_value_date(s, row.account_id))
         .min();
     let chart_start = range.start(today, first_balance);
+    // Nothing to draw for an account without any balance yet.
     let series = rows
         .iter()
+        .filter(|row| !row.no_balance)
         .map(|row| {
             if s.holds_assets(row.account_id) {
                 let values =
@@ -336,11 +352,14 @@ mod tests {
             date(2025, 5, 15),
         );
         let ids: Vec<_> = view.rows.iter().map(|row| row.account_id).collect();
-        assert_eq!(ids, [2, 1, 4], "negative balances shown, zero ones hidden");
         assert_eq!(
-            view.hidden_zero_count, 2,
-            "account 3 at zero, account 5 without balance"
+            ids,
+            [2, 1, 4, 5],
+            "negative balances shown, zero ones hidden, account 5 without balance last"
         );
+        assert_eq!(view.hidden_zero_count, 1, "account 3 at zero");
+        assert!(view.rows[3].no_balance);
+        assert!(!view.rows[2].no_balance);
         assert_eq!(view.total, Money::from_cents(580_000));
         assert_eq!(
             view.available_types,
@@ -351,7 +370,7 @@ mod tests {
             ]
         );
         assert_eq!(view.chart_start, date(2025, 1, 1));
-        assert_eq!(view.series.len(), 3);
+        assert_eq!(view.series.len(), 3, "nothing to draw for account 5");
         assert_eq!(view.series[0].1.len(), 135, "January 1st to May 15th");
         assert!(
             view.rows[0].stale,
@@ -392,6 +411,32 @@ mod tests {
             view.available_types,
             [AccountType::Checking, AccountType::Savings]
         );
+    }
+
+    #[test]
+    fn new_accounts_without_any_balance_are_listed() {
+        // First launch: a checking account and a card just created, nothing imported yet.
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .account(1, 1, AccountType::Checking)
+            .account(2, 1, AccountType::Card)
+            .build();
+        let today = date(2025, 5, 15);
+        let view = accounts_view(&s, &AccountsFilter::default(), PeriodRange::All, today);
+        let ids: Vec<_> = view.rows.iter().map(|row| row.account_id).collect();
+        assert_eq!(ids, [1, 2]);
+        assert!(
+            view.rows
+                .iter()
+                .all(|row| row.no_balance && row.as_of.is_none())
+        );
+        assert_eq!(view.hidden_zero_count, 0);
+        assert_eq!(view.total, Money::ZERO);
+        assert_eq!(
+            view.available_types,
+            [AccountType::Checking, AccountType::Card]
+        );
+        assert!(view.series.is_empty(), "nothing to draw yet");
     }
 
     #[test]

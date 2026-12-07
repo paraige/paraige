@@ -413,8 +413,8 @@ accounts.empty_title:
   fr: "Aucun compte à afficher"
   en: "No account to show"
 accounts.empty_text:
-  fr: "Aucun compte ouvert avec un solde pour ces filtres."
-  en: "No open account with a balance for these filters."
+  fr: "Aucun compte ouvert pour ces filtres."
+  en: "No open account for these filters."
 
 # --- Assets (RUST/09) ---------------------------------------------------------
 assets.asset:

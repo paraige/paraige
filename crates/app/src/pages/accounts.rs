@@ -276,11 +276,19 @@ impl Render for AccountsPage {
         let actions = h_flex().gap_6().child(types).child(owners);
 
         let content: AnyElement = if self.view.rows.is_empty() {
+            // Only accounts at 0 for these filters: say so, rather than "no account".
+            let text = if self.view.hidden_zero_count > 0 {
+                rust_i18n::t!("accounts.hidden_zero", count = self.view.hidden_zero_count)
+                    .into_owned()
+                    .into()
+            } else {
+                tr("accounts.empty_text")
+            };
             feedback::empty_state(
                 cx,
                 IconName::Landmark,
                 tr("accounts.empty_title"),
-                tr("accounts.empty_text"),
+                text,
                 None,
             )
             .into_any_element()
@@ -405,6 +413,13 @@ fn build_table(filter: &AccountsFilter, view: &AccountsView, cx: &App) -> Simple
                     stale: false,
                 });
                 cells.push(Cell::Money(row.value));
+            } else if row.no_balance {
+                // A new account: no balance yet, "—" rather than a misleading 0.
+                cells.push(Cell::DateAge {
+                    date: None,
+                    stale: false,
+                });
+                cells.push(Cell::Muted("—".into()));
             } else {
                 cells.push(Cell::DateAge {
                     date: row.as_of,
