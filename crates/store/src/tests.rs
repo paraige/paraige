@@ -301,6 +301,25 @@ fn categories_rules_and_budgets() {
             rules::insert(conn, home, "LIDL", MatchType::Contains).is_err(),
             "duplicate rule"
         );
+        // Saving it again: moved to the new category, or left as it is.
+        assert_eq!(
+            rules::save(conn, home, "LIDL", MatchType::Contains)?,
+            rules::RuleSaved::Moved {
+                id: rule_a,
+                from: food
+            }
+        );
+        assert_eq!(
+            rules::save(conn, home, "LIDL", MatchType::Contains)?,
+            rules::RuleSaved::Unchanged(rule_a)
+        );
+        assert_eq!(rules::list(conn)?.len(), 2);
+        rules::save(conn, food, "LIDL", MatchType::Contains)?;
+        assert!(matches!(
+            rules::save(conn, food, "LIDL", MatchType::Prefix)?,
+            rules::RuleSaved::Created(_)
+        ));
+        rules::delete(conn, rules::list(conn)?.last().unwrap().id)?;
 
         budgets::upsert(conn, food, Money::from_cents(40_000))?;
         budgets::upsert(conn, food, Money::from_cents(45_000))?;

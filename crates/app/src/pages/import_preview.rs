@@ -494,6 +494,15 @@ impl ImportPreviewPage {
     /// Bank, format and account selects, from the current choices.
     fn rebuild_selects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let snapshot = app_state::data(cx).snapshot.clone();
+        // The quick rule's categories follow the data too (loaded after the page was opened,
+        // a category created meanwhile); the chosen one is kept.
+        let rule_category = forms::selected_value(&self.rule_category, cx);
+        self.rule_category = forms::choice_select(
+            forms::category_choices(&snapshot),
+            rule_category,
+            window,
+            cx,
+        );
         self.bank_select =
             forms::choice_select(bank_choices(&snapshot), Some(self.bank_id), window, cx);
         self.format_select = forms::choice_select(
@@ -741,15 +750,24 @@ impl ImportPreviewPage {
         };
         self.rule_error = None;
         let match_type = self.rule_type;
+        let shown = pattern.clone();
         app_state::run_write_then(
             cx,
             tr("admin.save_failed"),
             move |db| {
-                db.write(|conn| {
-                    paraige_store::rules::insert(conn, category_id, &pattern, match_type)
-                })
+                db.write(|conn| paraige_store::rules::save(conn, category_id, &pattern, match_type))
             },
-            |_, cx| feedback::notify_success(cx, tr("import.rule_created")),
+            move |saved, cx| match saved {
+                paraige_store::rules::RuleSaved::Created(_) => {
+                    feedback::notify_success(cx, tr("import.rule_created"))
+                }
+                other => crate::pages::categorization::notify_existing_rule(
+                    cx,
+                    other,
+                    &shown,
+                    category_id,
+                ),
+            },
         );
     }
 

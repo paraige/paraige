@@ -442,6 +442,7 @@ impl CategorizationPage {
             return;
         };
         let match_type = self.match_type;
+        let shown = pattern.clone();
         let hits = self.preview.uncategorized_hits.clone();
         let count = hits.len();
         app_state::run_write_then(
@@ -449,15 +450,19 @@ impl CategorizationPage {
             tr("admin.save_failed"),
             move |db| {
                 db.write(|conn| {
-                    paraige_store::rules::insert(conn, category_id, &pattern, match_type)?;
+                    let saved =
+                        paraige_store::rules::save(conn, category_id, &pattern, match_type)?;
                     paraige_store::txs::set_category(conn, &hits, Some(category_id))?;
-                    Ok(())
+                    Ok(saved)
                 })
             },
-            move |_, cx| {
-                let message =
-                    rust_i18n::t!("categorization.rule_created", count = count).into_owned();
-                feedback::notify_success(cx, message);
+            move |saved, cx| match saved {
+                paraige_store::rules::RuleSaved::Created(_) => {
+                    let message =
+                        rust_i18n::t!("categorization.rule_created", count = count).into_owned();
+                    feedback::notify_success(cx, message);
+                }
+                other => notify_existing_rule(cx, other, &shown, category_id),
             },
         );
         self.set_pattern("", cx);
@@ -904,4 +909,35 @@ impl Render for CategorizationPage {
                 .child(content),
         )
     }
+}
+
+/// A rule created again (same type and pattern): it was moved to the chosen category, or it
+/// already put transactions there. Said plainly instead of failing on the unique rule.
+pub fn notify_existing_rule(
+    cx: &mut App,
+    saved: paraige_store::rules::RuleSaved,
+    pattern: &str,
+    category_id: CategoryId,
+) {
+    let snapshot = app_state::data(cx).snapshot.clone();
+    let name = |id: CategoryId| {
+        snapshot
+            .category(id)
+            .map(|category| category.name.clone())
+            .unwrap_or_default()
+    };
+    let message = match saved {
+        paraige_store::rules::RuleSaved::Moved { from, .. } => rust_i18n::t!(
+            "categorization.rule_moved",
+            pattern = pattern,
+            category = name(category_id),
+            from = name(from)
+        ),
+        _ => rust_i18n::t!(
+            "categorization.rule_exists",
+            pattern = pattern,
+            category = name(category_id)
+        ),
+    };
+    feedback::notify_success(cx, message.into_owned());
 }

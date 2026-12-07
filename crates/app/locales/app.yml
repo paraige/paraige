@@ -3952,3 +3952,12 @@ csv_format.id_help:
 csv_format.detection_help:
   fr: "À l'import, Paraige reconnaît ce format grâce à ces indices. Les valeurs déduites de votre fichier conviennent en général : rien à changer."
   en: "On import, Paraige recognizes this format from these clues. The values taken from your file usually fit: nothing to change."
+categorization.rule_moved:
+  fr: "La règle « %{pattern} » existait déjà, pour « %{from} » : elle range maintenant dans « %{category} »."
+  en: "The rule \"%{pattern}\" already existed, for \"%{from}\": it now puts transactions in \"%{category}\"."
+categorization.rule_exists:
+  fr: "La règle « %{pattern} » existe déjà pour « %{category} »."
+  en: "The rule \"%{pattern}\" already exists for \"%{category}\"."
+categorization.error.rule_taken:
+  fr: "Une règle de ce type avec ce motif existe déjà (« %{category} »). Modifiez-la, ou supprimez-en une."
+  en: "A rule of this type with this pattern already exists (\"%{category}\"). Change that one, or delete one of them."

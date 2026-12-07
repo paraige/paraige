@@ -225,6 +225,25 @@ impl RuleForm {
             match_type: self.match_type,
             ..self.rule.clone()
         };
+        // Type and pattern are unique: an edit must not turn this rule into another one.
+        let snapshot = app_state::data(cx).snapshot.clone();
+        if let Some(other) = snapshot.rules.iter().find(|other| {
+            other.id != rule.id
+                && other.match_type == rule.match_type
+                && other.pattern == rule.pattern
+        }) {
+            let category = snapshot
+                .category(other.category_id)
+                .map(|category| category.name.clone())
+                .unwrap_or_default();
+            self.error = Some(
+                rust_i18n::t!("categorization.error.rule_taken", category = category)
+                    .into_owned()
+                    .into(),
+            );
+            cx.notify();
+            return;
+        }
         app_state::run_write(cx, tr("admin.save_failed"), move |db| {
             db.write(|conn| paraige_store::rules::update(conn, &rule))
         });
