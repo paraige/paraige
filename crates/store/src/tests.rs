@@ -609,6 +609,7 @@ fn settings_save_then_load() {
         sidebar_hidden: vec!["holidays".into(), "recap".into()],
         sections_collapsed: true,
         help_dismissed: vec!["deferred_card".into()],
+        not_available: vec!["asset:GOLD".into()],
         fetch_enabled: false,
         fetch_interval_hours: 24,
         import_dir: Some("/tmp/releves".into()),

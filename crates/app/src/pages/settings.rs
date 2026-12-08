@@ -673,7 +673,8 @@ impl Render for SettingsPage {
                 .gap_4()
                 .child(language)
                 .child(self.currency_card(cx))
-                .child(general),
+                .child(general)
+                .child(available_card(&settings, cx)),
             SettingsTab::Appearance => v_flex().gap_4().child(appearance).child(sidebar),
             SettingsTab::Prices => v_flex().gap_4().child(prices),
             SettingsTab::Import => v_flex().gap_4().child(import_card(&settings, cx)),
@@ -1320,6 +1321,38 @@ fn import_card(settings: &paraige_core::settings::Settings, cx: &App) -> Div {
                         app_state::save_settings(settings, cx);
                     }),
             ),
+    )
+}
+
+/// "Patrimoine mobilisable": one checkbox per type of the financial wealth (Home).
+fn available_card(settings: &paraige_core::settings::Settings, cx: &App) -> Div {
+    use paraige_core::analytics::financial;
+    let not_available = settings.not_available_keys();
+    let mut choices = h_flex().flex_wrap().gap_x_6().gap_y_2();
+    for key in financial::financial_keys() {
+        let Some(code) = financial::key_code(key) else {
+            continue;
+        };
+        let id = SharedString::from(format!("available-{code}"));
+        choices = choices.child(
+            Checkbox::new(id)
+                .label(tr(key.i18n_key()))
+                .checked(!not_available.contains(&key))
+                .on_click(move |checked, _, cx| app_state::set_available(&code, *checked, cx)),
+        );
+    }
+    layout::card(
+        cx,
+        Some(tr("settings.available")),
+        v_flex()
+            .gap_3()
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(tr("settings.available_help")),
+            )
+            .child(choices),
     )
 }
 

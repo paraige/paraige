@@ -3971,3 +3971,57 @@ help.deferred_card_link:
 help.dismiss:
   fr: "Ne plus afficher"
   en: "Do not show again"
+home.financial:
+  fr: "Patrimoine financier"
+  en: "Financial wealth"
+home.financial_breakdown:
+  fr: "Répartition (financier)"
+  en: "Breakdown (financial)"
+home.financial_total:
+  fr: "Total"
+  en: "Total"
+home.financial_available:
+  fr: "Mobilisable"
+  en: "Available"
+home.financial_available_short:
+  fr: "Mobilisable"
+  en: "Available"
+home.financial_not_available_title:
+  fr: "Non mobilisable"
+  en: "Not available"
+home.financial_partly_blocked:
+  fr: "en partie bloqué (voir Détails)"
+  en: "partly blocked (see Details)"
+home.financial_share:
+  fr: "%{share} du total"
+  en: "%{share} of the total"
+home.financial_type:
+  fr: "Type"
+  en: "Type"
+home.financial_value:
+  fr: "Valeur"
+  en: "Value"
+home.financial_blocked_until:
+  fr: "bloqué jusqu'au %{date}"
+  en: "blocked until %{date}"
+home.financial_excluded:
+  fr: "non compté"
+  en: "not counted"
+home.financial_note:
+  fr: "Comptes, titres, or, argent et crypto, sans biens immobiliers, véhicules ni montres. Valeurs de marché, avant impôts et prélèvements sociaux. Ce qui compte comme mobilisable se règle dans Paramètres › Général."
+  en: "Accounts, securities, gold, silver and crypto, without property, vehicles or watches. Market values, before taxes. What counts as available is set in Settings › General."
+settings.available:
+  fr: "Patrimoine mobilisable"
+  en: "Available wealth"
+settings.available_help:
+  fr: "Les types comptés comme mobilisables dans l'Accueil › Patrimoine financier. Les comptes bloqués à la date du jour ne le sont jamais."
+  en: "The types counted as available in Home › Financial wealth. Accounts blocked today never are."
+home.financial_show_details:
+  fr: "Détails"
+  en: "Details"
+home.financial_hide_details:
+  fr: "Masquer les détails"
+  en: "Hide details"
+home.financial_partly:
+  fr: "en partie bloqué"
+  en: "partly blocked"

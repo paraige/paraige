@@ -194,7 +194,7 @@ fn holding(key: HoldingKey, value: Money, invested: Money) -> HoldingRow {
 }
 
 /// Owners holding a non-zero quantity of the asset on `date`, sorted by name.
-fn holders(s: &Snapshot, asset_id: AssetId, date: Date) -> Vec<OwnerId> {
+pub(crate) fn holders(s: &Snapshot, asset_id: AssetId, date: Date) -> Vec<OwnerId> {
     s.owners
         .iter()
         .filter(|owner| !valuation::quantity_at(s, Some(owner.id), asset_id, date).is_zero())

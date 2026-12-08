@@ -214,6 +214,13 @@ pub fn set_theme(theme: ThemePreference, cx: &mut App) {
 }
 
 /// Shows or hides a page in the sidebar (Settings page, saved).
+/// Counts a type of the financial wealth as available quickly, or not (Home).
+pub fn set_available(code: &str, available: bool, cx: &mut App) {
+    let mut new_settings = settings(cx).clone();
+    new_settings.set_available(code, available);
+    save_settings(new_settings, cx);
+}
+
 pub fn set_sidebar_visible(page_code: &str, visible: bool, cx: &mut App) {
     let mut new_settings = settings(cx).clone();
     new_settings.set_hidden_in_sidebar(page_code, !visible);

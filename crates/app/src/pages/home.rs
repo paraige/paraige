@@ -33,6 +33,10 @@ pub struct HomePage {
     _data: Subscription,
     /// The alerts banner follows the alerts.
     _alerts: Subscription,
+    /// Tab of the wealth card: everything owned, or the financial part only.
+    financial: bool,
+    /// "Patrimoine financier": the accounts and assets below each type.
+    financial_details: bool,
     /// First launch (no owner or no account), created when first shown.
     welcome: Option<Entity<super::welcome::Welcome>>,
 }
@@ -51,6 +55,8 @@ impl HomePage {
                 cx.notify();
             }),
             _alerts: cx.observe_global::<crate::alerts_state::AlertsState>(|_, cx| cx.notify()),
+            financial: false,
+            financial_details: false,
             welcome: None,
         };
         page.refresh(cx);
@@ -76,6 +82,17 @@ impl HomePage {
         keys.sort_by_key(|key| key.stable_index());
         self.color_keys = keys;
         self.key = app_state::view_key(cx);
+    }
+
+    /// Home › "Patrimoine financier", with the owner filter and the settings of the moment.
+    fn financial_view(&self, cx: &App) -> paraige_core::analytics::financial::FinancialView {
+        let not_available = app_state::settings(cx).not_available_keys();
+        paraige_core::analytics::financial::financial_view(
+            &app_state::data(cx).snapshot,
+            dates::today(),
+            self.owner,
+            &not_available,
+        )
     }
 
     /// Color index of a type: its position among the types owned by anyone.
@@ -185,11 +202,76 @@ impl HomePage {
             )
             .text_lg(),
         );
-        layout::card(cx, Some(tr("home.wealth")), table)
+        table
+    }
+
+    /// "Patrimoine | Patrimoine financier" above the wealth card's content.
+    fn render_wealth_card(&self, cx: &mut Context<Self>) -> Div {
+        let tabs = crate::ui::filters::segmented(
+            "home-wealth-tab",
+            vec![(false, tr("home.wealth")), (true, tr("home.financial"))],
+            self.financial,
+            cx.listener(|this, financial: &bool, _, cx| {
+                this.financial = *financial;
+                cx.notify();
+            }),
+        );
+        let body = if self.financial {
+            let view = self.financial_view(cx);
+            super::home_financial::body(
+                cx,
+                &view,
+                &|key| palette::series(self.color_index(key), cx),
+                super::home_financial::Details {
+                    shown: self.financial_details,
+                    with_owners: self.owner.is_none()
+                        && app_state::data(cx).snapshot.owners.len() > 1,
+                },
+            )
+        } else {
+            self.render_wealth(cx)
+        };
+        // "Détails": only where a type is made of several accounts or assets.
+        let details = self
+            .financial
+            .then(|| self.financial_view(cx))
+            .filter(|view| view.rows.iter().any(|row| row.items.len() > 1))
+            .map(|_| {
+                let (label, icon) = if self.financial_details {
+                    (tr("home.financial_hide_details"), IconName::ChevronUp)
+                } else {
+                    (tr("home.financial_show_details"), IconName::ChevronDown)
+                };
+                Button::new("home-financial-details")
+                    .label(label)
+                    .icon(icon)
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.financial_details = !this.financial_details;
+                        cx.notify();
+                    }))
+            });
+        let header = h_flex().justify_between().child(tabs).children(details);
+        layout::card(cx, None, v_flex().gap_3().child(header).child(body))
     }
 
     /// Ring chart of what is owned, colors stable per type.
     fn render_breakdown(&self, cx: &App) -> Div {
+        if self.financial {
+            let view = self.financial_view(cx);
+            let items = super::home_financial::breakdown_items(&view, &|key| {
+                palette::series(self.color_index(key), cx)
+            });
+            if items.is_empty() {
+                return layout::card(cx, Some(tr("home.financial_breakdown")), div());
+            }
+            let body = v_flex()
+                .gap_3()
+                .child(charts::pie(cx, "home-financial-breakdown", items.clone()))
+                .child(charts::legend(cx, &items, true));
+            return layout::card(cx, Some(tr("home.financial_breakdown")), body);
+        }
         let items: Vec<Item> = self
             .view
             .asset_rows
@@ -297,7 +379,7 @@ impl Render for HomePage {
             }),
         );
         let kpis = self.render_kpis(cx);
-        let wealth = self.render_wealth(cx);
+        let wealth = self.render_wealth_card(cx);
         let breakdown = self.render_breakdown(cx);
         let missing_prices = self.render_missing_prices(cx);
 

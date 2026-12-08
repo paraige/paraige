@@ -21,6 +21,7 @@ mod gallery;
 mod holiday_detail;
 mod holidays;
 mod home;
+mod home_financial;
 mod import;
 mod import_preview;
 mod loan_forms;

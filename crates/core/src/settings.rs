@@ -104,6 +104,7 @@ const LOCALE_KEY: &str = "ui.locale";
 const SIDEBAR_HIDDEN_KEY: &str = "ui.sidebar_hidden";
 const SECTIONS_COLLAPSED_KEY: &str = "ui.sections_collapsed";
 const HELP_DISMISSED_KEY: &str = "ui.help_dismissed";
+const NOT_AVAILABLE_KEY: &str = "home.not_available";
 const FETCH_ENABLED_KEY: &str = "fetch.enabled";
 const FETCH_INTERVAL_KEY: &str = "fetch.interval_hours";
 const IMPORT_DIR_KEY: &str = "import.dir";
@@ -154,6 +155,9 @@ pub struct Settings {
     pub sections_collapsed: bool,
     /// Help notes the user closed ("Do not show again"), by code (sorted, no duplicates).
     pub help_dismissed: Vec<String>,
+    /// Types of the financial wealth not counted as available quickly (Home), by code
+    /// (`analytics::financial::key_code`, sorted). Default: none.
+    pub not_available: Vec<String>,
     /// Prices updated automatically (RUST/17-prix-automatiques.md). Default: yes.
     pub fetch_enabled: bool,
     /// Hours between two automatic updates, one of `FETCH_INTERVALS`. Default: 4.
@@ -237,6 +241,7 @@ impl Default for Settings {
             sidebar_hidden: Vec::new(),
             sections_collapsed: false,
             help_dismissed: Vec::new(),
+            not_available: Vec::new(),
             fetch_enabled: true,
             fetch_interval_hours: 4,
             import_dir: None,
@@ -282,6 +287,10 @@ impl Settings {
             ),
             help_dismissed: pairs
                 .get(HELP_DISMISSED_KEY)
+                .map(|codes| parse_codes(codes))
+                .unwrap_or_default(),
+            not_available: pairs
+                .get(NOT_AVAILABLE_KEY)
                 .map(|codes| parse_codes(codes))
                 .unwrap_or_default(),
             fetch_enabled: read(pairs, FETCH_ENABLED_KEY, parse_bool, defaults.fetch_enabled),
@@ -399,6 +408,7 @@ impl Settings {
                 HELP_DISMISSED_KEY.to_string(),
                 self.help_dismissed.join(","),
             ),
+            (NOT_AVAILABLE_KEY.to_string(), self.not_available.join(",")),
             (
                 SECTIONS_COLLAPSED_KEY.to_string(),
                 self.sections_collapsed.to_string(),
@@ -493,6 +503,23 @@ impl Settings {
         if !enabled {
             self.alerts_disabled.push(code.to_string());
             self.alerts_disabled.sort();
+        }
+    }
+
+    /// The types not counted as available quickly (Home › Patrimoine financier).
+    pub fn not_available_keys(&self) -> Vec<crate::analytics::valuation::BreakdownKey> {
+        self.not_available
+            .iter()
+            .filter_map(|code| crate::analytics::financial::key_from_code(code))
+            .collect()
+    }
+
+    /// Counts a type as available quickly, or not.
+    pub fn set_available(&mut self, code: &str, available: bool) {
+        self.not_available.retain(|candidate| candidate != code);
+        if !available {
+            self.not_available.push(code.to_string());
+            self.not_available.sort();
         }
     }
 
@@ -615,6 +642,7 @@ mod tests {
             sidebar_hidden: Vec::new(),
             sections_collapsed: true,
             help_dismissed: Vec::new(),
+            not_available: Vec::new(),
             fetch_enabled: false,
             fetch_interval_hours: 8,
             import_dir: Some("/Users/me/Relevés".into()),
@@ -653,6 +681,16 @@ mod tests {
         settings.dismiss_help("deferred_card");
         settings.dismiss_help("deferred_card");
         assert_eq!(settings.help_dismissed, ["deferred_card"]);
+        settings.set_available("asset:SILVER", false);
+        settings.set_available("asset:GOLD", false);
+        settings.set_available("asset:SILVER", true);
+        assert_eq!(settings.not_available, ["asset:GOLD"]);
+        assert_eq!(
+            settings.not_available_keys(),
+            [crate::analytics::valuation::BreakdownKey::Asset(
+                crate::model::AssetType::Gold
+            )]
+        );
         let pairs: HashMap<String, String> = settings.to_pairs().into_iter().collect();
         assert_eq!(Settings::from_pairs(&pairs), settings);
     }

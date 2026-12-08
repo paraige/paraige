@@ -4,6 +4,7 @@ pub mod accounts;
 pub mod assets;
 pub mod budgets;
 pub mod cashflow;
+pub mod financial;
 pub mod holidays;
 pub mod home;
 pub mod loans;
