@@ -1,0 +1,3 @@
+// Windows resources of paraige.exe: the icon. Id 1: the one GPUI gives the windows
+// (title bar, taskbar, Alt-Tab), and the first one, shown by the Explorer.
+1 ICON "icon.ico"

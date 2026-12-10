@@ -23,6 +23,10 @@ anyhow = { workspace = true }
 jiff = { workspace = true }
 dirs = { workspace = true }
 
+[build-dependencies]
+# The Windows icon of paraige.exe (build.rs); the same version as GPUI's.
+embed-resource = "3"
+
 # macOS package (RUST/25 §5): `cargo packager --release -p paraige` from the workspace root.
 [package.metadata.packager]
 product-name = "Paraige"
