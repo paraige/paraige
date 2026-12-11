@@ -14,10 +14,12 @@
 use std::str::FromStr;
 
 use crate::fingerprint::tx_fingerprint;
-use crate::ids::{AccountId, AssetId, BankId, CategoryId, HolidayId, LoanId, OwnerId, TxId};
+use crate::ids::{
+    AccountId, AssetId, BankId, CategoryId, HolidayId, LoanId, OwnerGroupId, OwnerId, TxId,
+};
 use crate::model::{
     Account, AccountType, Asset, AssetType, BalancePoint, BalanceSource, Bank, Budget, Category,
-    Holiday, Loan, LoanPayment, Owner, PricePoint, Trade, TradeSide, Tx,
+    Holiday, Loan, LoanPayment, Owner, OwnerGroup, PricePoint, Trade, TradeSide, Tx,
 };
 use crate::ownership::{OwnerShare, Share, sole_owner};
 use crate::snapshot::{Snapshot, SnapshotParts};
@@ -48,6 +50,16 @@ impl SnapshotBuilder {
             id,
             display_name: name.to_string(),
             created_at: Timestamp::UNIX_EPOCH,
+        });
+        self
+    }
+
+    /// Group of owners (a choice of the owner filter).
+    pub fn owner_group(mut self, id: OwnerGroupId, name: &str, members: &[OwnerId]) -> Self {
+        self.parts.owner_groups.push(OwnerGroup {
+            id,
+            name: name.to_string(),
+            members: members.to_vec(),
         });
         self
     }

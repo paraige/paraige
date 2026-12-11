@@ -5,9 +5,9 @@ use rust_decimal::RoundingStrategy;
 use std::collections::BTreeSet;
 
 use crate::dates::{YearMonth, add_days, add_months, months_between};
-use crate::ids::{LoanId, LoanPaymentId, OwnerId, TxId};
+use crate::ids::{LoanId, LoanPaymentId, TxId};
 use crate::model::{Loan, NewLoanPayment};
-use crate::ownership;
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 use crate::{Date, Decimal, Money};
 
@@ -183,11 +183,11 @@ pub struct LoansOverview {
 }
 
 /// Loans the owner holds a share of (all loans without owner filter).
-pub fn loans_overview(s: &Snapshot, owner: Option<OwnerId>, today: Date) -> LoansOverview {
+pub fn loans_overview(s: &Snapshot, owner: Option<Holder>, today: Date) -> LoansOverview {
     let mut overview = LoansOverview::default();
     let mut active: Vec<&Loan> = Vec::new();
     for loan in &s.loans {
-        let Some(share) = ownership::share_for(&loan.owners, owner) else {
+        let Some(share) = s.share_for(&loan.owners, owner) else {
             continue;
         };
         if last_installment(loan) < today {
@@ -568,7 +568,7 @@ mod tests {
             assert_eq!(all.ended, [2]);
             assert_eq!(all.active, [1, 3], "latest end first");
             assert_eq!(all.total_monthly.cents(), 57_996 + 2_000);
-            let eva = loans_overview(&s, Some(2), today);
+            let eva = loans_overview(&s, Some(Holder::Owner(2)), today);
             assert_eq!(eva.active, [1]);
             assert_eq!(eva.total_monthly.cents(), 28_998, "half of the shared loan");
             assert_eq!(

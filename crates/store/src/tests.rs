@@ -90,7 +90,7 @@ fn fresh_database_has_the_whole_schema() {
             [],
             |row| row.get(0),
         )?;
-        assert_eq!(tables, 27);
+        assert_eq!(tables, 29);
         let foreign_keys: i64 = conn.pragma_query_value(None, "foreign_keys", |row| row.get(0))?;
         assert_eq!(foreign_keys, 1);
         Ok(())
@@ -112,6 +112,44 @@ fn reopening_a_file_keeps_the_data() {
     assert_eq!(owners[0].display_name, "Alex");
     // No migration ran, so no backup was made.
     assert!(!dir.path().join("backups").exists());
+}
+
+#[test]
+fn owner_groups_round_trip_and_lose_deleted_owners() {
+    let db = Db::open_in_memory().unwrap();
+    let (alex, eva, leo, couple) = db
+        .write(|conn| {
+            let alex = owners::insert(conn, "Alex")?;
+            let eva = owners::insert(conn, "Eva")?;
+            let leo = owners::insert(conn, "Léo")?;
+            let couple = owners::insert_group(conn, "Couple", &[eva, alex, alex])?;
+            owners::insert_group(conn, "Enfants", &[leo])?;
+            assert!(
+                owners::insert_group(conn, "couple", &[alex]).is_err(),
+                "group names are unique, case-insensitive"
+            );
+            Ok((alex, eva, leo, couple))
+        })
+        .unwrap();
+    let groups = db.read(owners::list_groups).unwrap();
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0].name, "Couple");
+    assert_eq!(groups[0].members, [alex, eva]);
+    db.write(|conn| owners::update_group(conn, couple, "Parents", &[alex, leo]))
+        .unwrap();
+    // Deleting an owner takes them out of the groups (the group stays).
+    db.write(|conn| owners::delete(conn, leo)).unwrap();
+    let groups = db.read(owners::list_groups).unwrap();
+    let parents = groups.iter().find(|group| group.id == couple).unwrap();
+    assert_eq!(parents.name, "Parents");
+    assert_eq!(parents.members, [alex]);
+    assert!(
+        groups
+            .iter()
+            .any(|group| group.name == "Enfants" && group.members.is_empty())
+    );
+    db.write(|conn| owners::delete_group(conn, couple)).unwrap();
+    assert_eq!(db.read(owners::list_groups).unwrap().len(), 1);
 }
 
 #[test]
@@ -610,6 +648,8 @@ fn settings_save_then_load() {
         sections_collapsed: true,
         help_dismissed: vec!["deferred_card".into()],
         not_available: vec!["asset:GOLD".into()],
+        owner_filter_shows: paraige_core::settings::OwnerFilterShows::Owners,
+        default_holder: Some(paraige_core::ownership::Holder::Owner(1)),
         fetch_enabled: false,
         fetch_interval_hours: 24,
         import_dir: Some("/tmp/releves".into()),

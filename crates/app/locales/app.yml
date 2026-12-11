@@ -194,6 +194,9 @@ trade_side.BUY:
 trade_side.SELL:
   fr: Vente
   en: Sell
+trade_side.DIVIDEND:
+  fr: Dividende
+  en: Dividend
 
 link_mode.INCLUDE:
   fr: Inclus
@@ -438,6 +441,24 @@ assets.invested:
 assets.gain:
   fr: "+/- latente"
   en: "Unrealized gain"
+assets.annual_return:
+  fr: "Rendement annuel"
+  en: "Annual return"
+assets.annual_return_short:
+  fr: "Rdt / an"
+  en: "Return / yr"
+assets.annual_return_since:
+  fr: "par an depuis le %{date}"
+  en: "a year since %{date}"
+assets.annual_return_none:
+  fr: "moins d'un an d'historique ou cours manquant"
+  en: "under a year of history or price missing"
+assets.annual_return_help:
+  fr: "Rendement annuel : le taux par an qu'ont rapporté les sommes investies, en tenant compte de la date de chaque achat, des ventes et des dividendes (le TRI, comme XIRR dans un tableur). Donné à partir d'un an d'historique."
+  en: "Annual return: the yearly rate the money invested has earned, given the date of each purchase, the sales and the dividends (the money-weighted return, like a spreadsheet's XIRR). Given after a year of history."
+assets.dividends:
+  fr: "Dividendes"
+  en: "Dividends"
 assets.empty_title:
   fr: "Aucun actif à afficher"
   en: "No asset to show"
@@ -1178,6 +1199,9 @@ asset.error.isin:
 asset.error.negative:
   fr: "Le prix et les frais ne peuvent pas être négatifs"
   en: "Price and fees cannot be negative"
+asset.error.dividend_amount:
+  fr: "Le montant du dividende doit être supérieur à zéro"
+  en: "The dividend amount must be greater than zero"
 asset.error.oversell:
   fr: "Vente refusée : un détenteur vendrait plus qu'il ne détient à cette date."
   en: "Sale refused: an owner would sell more than they hold on that date."
@@ -3237,11 +3261,20 @@ accounts.blocked_short:
   fr: "Bloqué · %{until}"
   en: "Blocked · %{until}"
 asset.fees_input:
-  fr: "Frais (€)"
-  en: "Fees (€)"
+  fr: "Frais (%{currency})"
+  en: "Fees (%{currency})"
 asset.fees_help:
   fr: "Frais : montant total de l'opération, dans la devise choisie (courtage compris), pas un pourcentage."
   en: "Fees: total amount of the operation, in the chosen currency (brokerage included), not a percentage."
+asset.dividend_amount:
+  fr: "Montant brut"
+  en: "Gross amount"
+asset.dividend_withheld:
+  fr: "Retenues"
+  en: "Withheld"
+asset.dividend_help:
+  fr: "Dividende, coupon ou distribution reçu : le montant total avant retenues, puis les impôts et frais retenus (prélèvement à la source, frais de garde…). Il compte dans le rendement annuel, pas dans la quantité détenue."
+  en: "Dividend, coupon or distribution received: the total amount before deductions, then the taxes and fees withheld (withholding tax, custody fees…). It counts in the annual return, not in the quantity held."
 about.disclaimer:
   fr: "Paraige est gratuite et fournie telle quelle, sans aucune garantie. Ses chiffres dépendent des données saisies et importées ; les projections sont des estimations. Rien dans Paraige ne constitue un conseil en investissement, fiscal ou financier."
   en: "Paraige is free and provided as is, without any warranty. Its figures depend on the data entered and imported; projections are estimates. Nothing in Paraige is investment, tax or financial advice."
@@ -4025,3 +4058,69 @@ home.financial_hide_details:
 home.financial_partly:
   fr: "en partie bloqué"
   en: "partly blocked"
+owners.groups:
+  fr: "Groupes de détenteurs"
+  en: "Groups of owners"
+owners.groups_help:
+  fr: "Un groupe additionne les parts de ses membres. Choisi dans le filtre Détenteur, « Couple » montre ce que les deux possèdent ensemble : le compte joint en entier, les comptes de chacun, mais pas ceux des enfants. Un groupe ne détient rien lui-même : les comptes, actifs et emprunts restent aux détenteurs."
+  en: "A group adds up its members' shares. Chosen in the Owner filter, “Couple” shows what both own together: the whole joint account, each one's accounts, but not the children's. A group holds nothing itself: accounts, assets and loans stay with the owners."
+owners.groups_empty:
+  fr: "Aucun groupe pour l'instant."
+  en: "No group yet."
+owners.groups_need_owners:
+  fr: "Ajoutez au moins 2 détenteurs pour créer un groupe."
+  en: "Add at least 2 owners to create a group."
+owners.group_new:
+  fr: "Nouveau groupe"
+  en: "New group"
+owners.group_edit:
+  fr: "Modifier le groupe"
+  en: "Edit the group"
+owners.group_name:
+  fr: "Nom"
+  en: "Name"
+owners.group_name_placeholder:
+  fr: "Couple, Parents…"
+  en: "Couple, Parents…"
+owners.group_members:
+  fr: "Membres"
+  en: "Members"
+owners.group_members_help:
+  fr: "Au moins 2 détenteurs. Leurs parts s'additionnent : un compte joint à 50/50 compte en entier."
+  en: "At least 2 owners. Their shares add up: a joint account held 50/50 counts in full."
+owners.group_members_min:
+  fr: "Choisissez au moins 2 détenteurs"
+  en: "Choose at least 2 owners"
+owners.group_delete_title:
+  fr: "Supprimer ce groupe ?"
+  en: "Delete this group?"
+owners.group_delete_message:
+  fr: "Seul le groupe est supprimé : les détenteurs et leurs comptes ne changent pas."
+  en: "Only the group is deleted: the owners and their accounts do not change."
+owners.filter:
+  fr: "Filtre Détenteur"
+  en: "Owner filter"
+owners.filter_help:
+  fr: "Le filtre en haut à droite des pages : Accueil, Flux, Récap, Comptes, Actifs…"
+  en: "The filter at the top right of the pages: Home, Cash flow, Recap, Accounts, Assets…"
+owners.filter_shows:
+  fr: "Choix proposés, en plus de « Tous »"
+  en: "Choices offered, besides “All”"
+owners.filter_shows_both:
+  fr: "Détenteurs et groupes"
+  en: "Owners and groups"
+owners.filter_shows_owners:
+  fr: "Détenteurs seulement"
+  en: "Owners only"
+owners.filter_shows_groups:
+  fr: "Groupes seulement"
+  en: "Groups only"
+owners.filter_default:
+  fr: "Choix à l'ouverture des pages"
+  en: "Choice when a page opens"
+owners.filter_default_help:
+  fr: "Les pages ouvertes depuis la barre latérale démarrent sur ce choix ; il se change ensuite sur chaque page."
+  en: "Pages opened from the sidebar start on this choice; it can then be changed on each page."
+owners.filter_single_owner:
+  fr: "Avec un seul détenteur, le filtre n'apparaît pas : tout lui appartient."
+  en: "With a single owner, the filter does not show: everything is theirs."

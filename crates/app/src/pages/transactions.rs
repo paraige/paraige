@@ -18,6 +18,7 @@ use gpui_kit::{
 };
 use paraige_core::analytics::tx_query::{self, CategoryFilter, TxFilter, TxSort, TxSummary};
 use paraige_core::ids::TxId;
+use paraige_core::ownership::Holder;
 use paraige_core::{Date, Money, dates, format};
 
 use crate::app_state::{self, AppData, ViewKey};
@@ -59,7 +60,7 @@ struct FilterWidgets {
 
 impl TransactionsPage {
     pub fn new(filter: Option<TxFilter>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let filter = filter.unwrap_or_default();
+        let filter = filter.unwrap_or_else(|| default_filter(cx));
         let page = cx.entity().downgrade();
         let on_selection = page.clone();
         let list = TxList::new(TxListOptions::default())
@@ -134,8 +135,8 @@ impl TransactionsPage {
             CategoryFilter::Is(id) => Some(id),
         };
         self.widgets.owner = forms::choice_select(
-            forms::owner_filter_choices(&snapshot),
-            Some(self.filter.owner),
+            forms::owner_filter_choices(&snapshot, app_state::settings(cx)),
+            Some(self.filter.owner.map(Holder::to_choice)),
             window,
             cx,
         );
@@ -161,7 +162,7 @@ impl TransactionsPage {
 
     fn on_select(&mut self, which: SelectField, value: Option<i64>, cx: &mut Context<Self>) {
         match which {
-            SelectField::Owner => self.filter.owner = value,
+            SelectField::Owner => self.filter.owner = value.map(Holder::from_choice),
             SelectField::Account => self.filter.account = value,
             SelectField::Category => {
                 self.filter.category = match value {
@@ -221,7 +222,7 @@ impl TransactionsPage {
     }
 
     fn reset_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.filter = TxFilter::default();
+        self.filter = default_filter(cx);
         self.widgets = build_widgets(&self.filter, window, cx);
         self._subscriptions.truncate(1);
         let subscriptions = subscribe_widgets(&self.widgets, window, cx);
@@ -305,10 +306,20 @@ impl TransactionsPage {
                     .flex_wrap()
                     .gap_3()
                     .items_end()
-                    .child(labelled(
-                        tr("transactions.owner"),
-                        div().w_40().child(Select::new(&widgets.owner).small()),
-                    ))
+                    // Nothing to choose besides "Tous" (a single owner…): no select.
+                    .children(
+                        (!crate::ui::filters::holder_choices(
+                            &app_state::data(cx).snapshot,
+                            app_state::settings(cx),
+                        )
+                        .is_empty())
+                        .then(|| {
+                            labelled(
+                                tr("transactions.owner"),
+                                div().w_40().child(Select::new(&widgets.owner).small()),
+                            )
+                        }),
+                    )
                     .child(labelled(
                         tr("accounts.account"),
                         div().w_64().child(Select::new(&widgets.account).small()),
@@ -471,8 +482,8 @@ fn build_widgets(
     };
     FilterWidgets {
         owner: forms::choice_select(
-            forms::owner_filter_choices(&snapshot),
-            Some(filter.owner),
+            forms::owner_filter_choices(&snapshot, app_state::settings(cx)),
+            Some(filter.owner.map(Holder::to_choice)),
             window,
             cx,
         ),
@@ -572,4 +583,12 @@ fn labelled_amount(cx: &App, label: SharedString, amount: Money) -> Div {
         .gap_1()
         .child(div().text_color(cx.theme().muted_foreground).child(label))
         .child(values::money_colored(cx, amount))
+}
+
+/// No filter, but the owner filter's default choice (Admin › Owners).
+fn default_filter(cx: &App) -> TxFilter {
+    TxFilter {
+        owner: crate::ui::filters::default_holder(cx),
+        ..TxFilter::default()
+    }
 }

@@ -11,7 +11,7 @@ use gpui_kit::{
 };
 use paraige_core::analytics::valuation;
 use paraige_core::ids::AccountId;
-use paraige_core::ownership::{Share, share_for};
+use paraige_core::ownership::{Share, share_of_owner};
 use paraige_core::text::search_key;
 use paraige_core::{dates, format};
 
@@ -69,7 +69,7 @@ impl Render for AdminAccountsPage {
                 .iter()
                 .filter(|account| self.show_closed || account.is_open_at(today))
                 .filter_map(|account| {
-                    share_for(&account.owners, Some(owner.id)).map(|share| (account, share))
+                    share_of_owner(&account.owners, owner.id).map(|share| (account, share))
                 })
                 .collect();
             accounts.sort_by_key(|(account, _)| search_key(&account.name));

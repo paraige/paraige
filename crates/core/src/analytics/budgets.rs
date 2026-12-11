@@ -3,7 +3,8 @@
 use std::collections::HashMap;
 
 use crate::analytics::cashflow::FlowItem;
-use crate::ids::{CategoryId, OwnerId};
+use crate::ids::CategoryId;
+use crate::ownership::Holder;
 use crate::ownership::Share;
 use crate::snapshot::Snapshot;
 use crate::{Date, Money, YearMonth};
@@ -63,7 +64,7 @@ pub fn category_month_spend(
     s: &Snapshot,
     category_id: CategoryId,
     month: YearMonth,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Money {
     let total: Money = s
         .txs
@@ -139,7 +140,7 @@ pub struct BudgetYearSummary {
 pub fn budget_summaries(
     s: &Snapshot,
     months: &[YearMonth],
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Vec<BudgetYearSummary> {
     let (Some(first), Some(last)) = (months.first(), months.last()) else {
         return Vec::new();

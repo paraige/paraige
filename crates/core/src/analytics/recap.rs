@@ -12,6 +12,7 @@ use crate::dates::{add_days, add_months, months_between};
 use crate::ids::{AccountId, AssetId, LoanId, OwnerId};
 use crate::model::TradeSide;
 use crate::ownership;
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 use crate::{Date, Decimal, Money, YearMonth};
 
@@ -28,7 +29,7 @@ pub enum RecapPeriod {
 pub struct RecapFilter {
     /// `None`: the current year.
     pub period: Option<RecapPeriod>,
-    pub owner: Option<OwnerId>,
+    pub owner: Option<Holder>,
 }
 
 /// Years having data (transactions, balances or prices), oldest first.
@@ -200,7 +201,7 @@ pub struct Recap {
 pub fn recap(
     s: &Snapshot,
     period: RecapPeriod,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     today: Date,
 ) -> Option<Recap> {
     let (start, end) = period_bounds(s, period, today)?;
@@ -253,12 +254,12 @@ pub fn recap(
 
 /// Inflows and outflows between two dates (both included), as in the Recap: used by the
 /// projection (RUST/26a) to measure the savings of the last 12 months.
-pub fn in_out_between(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) -> InOut {
+pub fn in_out_between(s: &Snapshot, start: Date, end: Date, owner: Option<Holder>) -> InOut {
     let months = months_between(start, crate::dates::add_days(end, 1)).max(1) as usize;
     in_out(s, start, end, months, owner)
 }
 
-fn in_out(s: &Snapshot, start: Date, end: Date, months: usize, owner: Option<OwnerId>) -> InOut {
+fn in_out(s: &Snapshot, start: Date, end: Date, months: usize, owner: Option<Holder>) -> InOut {
     let end_exclusive = add_days(end, 1);
     let mut income = Money::ZERO;
     let mut out_sum = Money::ZERO;
@@ -311,7 +312,7 @@ fn in_out(s: &Snapshot, start: Date, end: Date, months: usize, owner: Option<Own
 
 /// Principal part of the loan payments dated in the period and linked to a transaction (the
 /// debit counted in the spending), at the share of the transaction's account.
-fn loan_principal(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) -> Money {
+fn loan_principal(s: &Snapshot, start: Date, end: Date, owner: Option<Holder>) -> Money {
     let mut total = Money::ZERO;
     for loan in &s.loans {
         let schedule = loans::amortization(loan, end);
@@ -341,9 +342,9 @@ fn loan_principal(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) 
 }
 
 /// Net purchases of assets over the period: buys (quantity × price + fees) minus sales
-/// (quantity × price − fees), at the owner's share, each converted to the reference currency at
+/// (quantity × price − fees), at the owner's share (dividends are not purchases), each converted to the reference currency at
 /// the rate of its day (a trade without rate is left out).
-fn assets_bought(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) -> Money {
+fn assets_bought(s: &Snapshot, start: Date, end: Date, owner: Option<Holder>) -> Money {
     let mut total = Decimal::ZERO;
     for trade in &s.trades {
         if trade.date < start || trade.date > end {
@@ -352,7 +353,7 @@ fn assets_bought(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) -
         let Some(rate) = s.fx_rate(&trade.currency, s.reference_currency(), trade.date) else {
             continue;
         };
-        let Some(share) = ownership::share_for(&trade.owners, owner) else {
+        let Some(share) = s.share_for(&trade.owners, owner) else {
             continue;
         };
         let gross = trade.quantity * trade.price;
@@ -360,6 +361,7 @@ fn assets_bought(s: &Snapshot, start: Date, end: Date, owner: Option<OwnerId>) -
         let net = match trade.side {
             TradeSide::Buy => gross + fees,
             TradeSide::Sell => -(gross - fees),
+            TradeSide::Dividend => continue,
         };
         total += share.apply_decimal(net) * rate;
     }
@@ -429,13 +431,13 @@ fn account_evolutions(
     s: &Snapshot,
     start: Date,
     end: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Vec<EntityEvolution> {
     s.accounts
         .iter()
         .filter(|account| !s.holds_assets(account.id))
         .filter_map(|account| {
-            let share = ownership::share_for(&account.owners, owner)?;
+            let share = s.share_for(&account.owners, owner)?;
             let mut points = s
                 .balances_of(account.id)
                 .iter()
@@ -466,7 +468,7 @@ fn position_evolutions(
     s: &Snapshot,
     start: Date,
     end: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Vec<EntityEvolution> {
     let mut entities = Vec::new();
     for asset in &s.assets {
@@ -474,7 +476,7 @@ fn position_evolutions(
         let holders: BTreeSet<OwnerId> = trades
             .iter()
             .flat_map(|trade| trade.owners.iter().map(|share| share.owner_id))
-            .filter(|holder| owner.is_none_or(|owner| owner == *holder))
+            .filter(|holder| s.includes(owner, *holder))
             .collect();
         let prices = s.quotes_of(asset.id);
         let from = prices.partition_point(|price| price.date < start);
@@ -488,7 +490,7 @@ fn position_evolutions(
             for price in &prices[from..to] {
                 while next_trade < trades.len() && trades[next_trade].date <= price.date {
                     let trade = &trades[next_trade];
-                    if let Some(share) = ownership::share_for(&trade.owners, Some(holder)) {
+                    if let Some(share) = ownership::share_of_owner(&trade.owners, holder) {
                         quantity += share.apply_decimal(trade.signed_quantity());
                     }
                     next_trade += 1;
@@ -524,12 +526,12 @@ fn loan_evolutions(
     s: &Snapshot,
     start: Date,
     end: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Vec<EntityEvolution> {
     s.loans
         .iter()
         .filter_map(|loan| {
-            let share = ownership::share_for(&loan.owners, owner)?;
+            let share = s.share_for(&loan.owners, owner)?;
             if loan.term_months == 0 {
                 return None;
             }
@@ -858,7 +860,8 @@ mod tests {
         assert_eq!(savings.pct, None, "initial value of zero");
         assert_eq!(recap.total.last_value.cents(), 24_000);
         // Owner filter: Eva holds half of the savings account only.
-        let eva = super::recap(&s, RecapPeriod::Year(2024), Some(2), today()).unwrap();
+        let eva =
+            super::recap(&s, RecapPeriod::Year(2024), Some(Holder::Owner(2)), today()).unwrap();
         assert_eq!(eva.total.last_value.cents(), 2_000);
     }
 

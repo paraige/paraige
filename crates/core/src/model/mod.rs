@@ -23,5 +23,5 @@ pub use csv::CsvFormatRecord;
 pub use fx::FxRate;
 pub use holidays::{Holiday, HolidayLink, LinkMode, NewHoliday};
 pub use loans::{Loan, LoanPayment, NewLoan, NewLoanPayment};
-pub use people::{Bank, Owner};
+pub use people::{Bank, Owner, OwnerGroup};
 pub use txs::{Budget, Category, CategoryRule, ImportBatch, MatchType, NewImportBatch, NewTx, Tx};

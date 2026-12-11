@@ -23,7 +23,8 @@ use gpui_kit::{
     Window, div,
 };
 use paraige_core::analytics::tx_query::{self, TxSort, TxSortKey};
-use paraige_core::ids::{OwnerId, TxId};
+use paraige_core::ids::TxId;
+use paraige_core::ownership::Holder;
 use paraige_core::ownership::Share;
 use paraige_core::snapshot::Snapshot;
 use paraige_core::{Money, format};
@@ -72,7 +73,7 @@ pub struct TxList {
     snapshot: Arc<Snapshot>,
     ids: Vec<TxId>,
     /// Filtered owner: amounts stay full, a share column shows, the total uses the shares.
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     columns: Vec<TxColumn>,
     selection: BTreeSet<TxId>,
     /// Row of the last plain or cmd click: start of a shift-click range.
@@ -133,7 +134,7 @@ impl TxList {
 
     /// Shows `ids` (already sorted). The selection keeps the rows still listed. Call
     /// `TableState::refresh` afterwards (the columns may change with `owner`).
-    pub fn set_rows(&mut self, snapshot: Arc<Snapshot>, ids: Vec<TxId>, owner: Option<OwnerId>) {
+    pub fn set_rows(&mut self, snapshot: Arc<Snapshot>, ids: Vec<TxId>, owner: Option<Holder>) {
         let listed: BTreeSet<TxId> = ids.iter().copied().collect();
         self.selection.retain(|id| listed.contains(id));
         self.anchor = None;

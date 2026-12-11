@@ -32,7 +32,12 @@ pub fn holders(s: &Snapshot, asset_id: AssetId, today: Date) -> Vec<Holder> {
         .into_iter()
         .map(|owner_id| Holder {
             owner_id,
-            quantity: valuation::quantity_at(s, Some(owner_id), asset_id, today),
+            quantity: valuation::quantity_at(
+                s,
+                Some(crate::ownership::Holder::Owner(owner_id)),
+                asset_id,
+                today,
+            ),
         })
         .collect();
     let name = |id: OwnerId| {
@@ -119,12 +124,16 @@ pub fn validate_trade(s: &Snapshot, trade: &NewTrade) -> Option<&'static str> {
     if trade.price < Decimal::ZERO || trade.fees.is_negative() {
         return Some("asset.error.negative");
     }
+    if trade.side == crate::model::TradeSide::Dividend {
+        // Money in, nothing held changes: only the amount matters.
+        return (trade.price.is_zero()).then_some("asset.error.dividend_amount");
+    }
     for share in &trade.owners {
         // The owner's movements by date, the new trade included (on its day, after the
         // existing trades: a sale the same day as the purchase is allowed).
         let mut movements: BTreeMap<(Date, u8), Decimal> = BTreeMap::new();
         for existing in s.trades_of(trade.asset_id) {
-            if let Some(part) = ownership::share_for(&existing.owners, Some(share.owner_id)) {
+            if let Some(part) = ownership::share_of_owner(&existing.owners, share.owner_id) {
                 *movements.entry((existing.date, 0)).or_default() +=
                     part.apply_decimal(existing.signed_quantity());
             }
@@ -132,6 +141,7 @@ pub fn validate_trade(s: &Snapshot, trade: &NewTrade) -> Option<&'static str> {
         let signed = match trade.side {
             crate::model::TradeSide::Buy => trade.quantity,
             crate::model::TradeSide::Sell => -trade.quantity,
+            crate::model::TradeSide::Dividend => Decimal::ZERO,
         };
         *movements.entry((trade.date, 1)).or_default() += share.share.apply_decimal(signed);
         let mut held = Decimal::ZERO;
@@ -159,7 +169,7 @@ pub fn validate_trade_deletion(
             .iter()
             .filter(|other| other.id != trade_id)
         {
-            if let Some(part) = ownership::share_for(&other.owners, Some(share.owner_id)) {
+            if let Some(part) = ownership::share_of_owner(&other.owners, share.owner_id) {
                 held += part.apply_decimal(other.signed_quantity());
                 if held < Decimal::ZERO {
                     return Some("asset.error.delete_trade");

@@ -4,8 +4,9 @@
 use std::collections::HashMap;
 
 use crate::analytics::budgets::{self, BudgetLine};
-use crate::ids::{CategoryId, OwnerId, TxId};
+use crate::ids::{CategoryId, TxId};
 use crate::model::Tx;
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 use crate::{Date, Money, YearMonth};
 
@@ -56,7 +57,7 @@ pub struct CashflowMonth {
 /// the reference currency (a transaction without exchange rate is left out).
 /// The month's flows: "Transfer" categories are left out, neither income nor spending (money
 /// moved between one's own accounts, a deferred card's monthly debit).
-fn month_txs(s: &Snapshot, month: YearMonth, owner: Option<OwnerId>) -> Vec<(&Tx, Money)> {
+fn month_txs(s: &Snapshot, month: YearMonth, owner: Option<Holder>) -> Vec<(&Tx, Money)> {
     s.txs
         .range(month.first_day(), month.next().first_day())
         .iter()
@@ -72,7 +73,7 @@ fn month_txs(s: &Snapshot, month: YearMonth, owner: Option<OwnerId>) -> Vec<(&Tx
         .collect()
 }
 
-pub fn cashflow_month(s: &Snapshot, month: YearMonth, owner: Option<OwnerId>) -> CashflowMonth {
+pub fn cashflow_month(s: &Snapshot, month: YearMonth, owner: Option<Holder>) -> CashflowMonth {
     let txs = month_txs(s, month, owner);
 
     // Per category: positives, negatives, and whether each side exists.
@@ -208,7 +209,7 @@ pub fn month_category_txs(
     s: &Snapshot,
     month: YearMonth,
     categories: &[CategoryKey],
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Vec<TxId> {
     let mut txs: Vec<&Tx> = month_txs(s, month, owner)
         .into_iter()
@@ -220,7 +221,7 @@ pub fn month_category_txs(
 }
 
 /// Transactions of a day (owner's accounts only), most recent id first.
-pub fn day_txs(s: &Snapshot, date: Date, owner: Option<OwnerId>) -> Vec<TxId> {
+pub fn day_txs(s: &Snapshot, date: Date, owner: Option<Holder>) -> Vec<TxId> {
     let mut ids: Vec<TxId> = month_txs(s, YearMonth::of(date), owner)
         .into_iter()
         .map(|(tx, _)| tx)
@@ -373,7 +374,7 @@ mod tests {
             .tx(1, date(2025, 3, 10), -50_000, Some(5))
             .tx(2, date(2025, 3, 10), 50_000, Some(5))
             .build();
-        for owner in [None, Some(1), Some(2)] {
+        for owner in [None, Some(Holder::Owner(1)), Some(Holder::Owner(2))] {
             let month = cashflow_month(&s, march(), owner);
             assert_eq!(month.total_in, Money::ZERO, "{owner:?}");
             assert_eq!(month.total_out, Money::ZERO, "{owner:?}");
@@ -457,14 +458,14 @@ mod tests {
             .tx(1, date(2025, 3, 1), -1_000, Some(3))
             .tx(2, date(2025, 3, 1), -4_000, Some(3))
             .build();
-        let eva = cashflow_month(&s, march(), Some(2));
+        let eva = cashflow_month(&s, march(), Some(Holder::Owner(2)));
         assert_eq!(
             eva.total_out.cents(),
             2_000,
             "half of the joint account only"
         );
         assert_eq!(
-            month_category_txs(&s, march(), &[Some(3)], Some(2)).len(),
+            month_category_txs(&s, march(), &[Some(3)], Some(Holder::Owner(2))).len(),
             1
         );
     }

@@ -9,9 +9,10 @@
 use std::collections::HashMap;
 
 use crate::analytics::loans;
-use crate::ids::{AccountId, AssetId, OwnerId};
+use crate::ids::{AccountId, AssetId};
 use crate::model::{AccountType, Asset, AssetType, BalancePoint, PricePoint};
-use crate::ownership::{self, Share};
+use crate::ownership::Holder;
+use crate::ownership::Share;
 use crate::snapshot::Snapshot;
 use crate::{Date, Decimal, Money};
 
@@ -32,12 +33,12 @@ pub fn latest_quote_at(s: &Snapshot, asset_id: AssetId, date: Date) -> Option<&P
 
 /// Quantity held on `date`: purchases minus sales dated on or before it, each counted for the
 /// owner's share in the trade (all owners: full quantities).
-pub fn quantity_at(s: &Snapshot, owner: Option<OwnerId>, asset_id: AssetId, date: Date) -> Decimal {
+pub fn quantity_at(s: &Snapshot, owner: Option<Holder>, asset_id: AssetId, date: Date) -> Decimal {
     s.trades_of(asset_id)
         .iter()
         .take_while(|trade| trade.date <= date)
         .filter_map(|trade| {
-            ownership::share_for(&trade.owners, owner)
+            s.share_for(&trade.owners, owner)
                 .map(|share| share.apply_decimal(trade.signed_quantity()))
         })
         .sum()
@@ -88,7 +89,7 @@ impl AccountValue {
 pub fn account_values_at(
     s: &Snapshot,
     date: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     types: Option<&[AccountType]>,
 ) -> Vec<AccountValue> {
     s.accounts
@@ -96,7 +97,7 @@ pub fn account_values_at(
         .filter(|account| account.is_open_at(date))
         .filter(|account| types.is_none_or(|types| types.contains(&account.account_type)))
         .filter_map(|account| {
-            let share = ownership::share_for(&account.owners, owner)?;
+            let share = s.share_for(&account.owners, owner)?;
             let balance = latest_balance_at(s, account.id, date);
             let native = balance.map_or(Money::ZERO, |balance| share.apply(balance.amount));
             let converted = s.convert(native, &account.currency, date);
@@ -136,7 +137,7 @@ pub struct Position {
 }
 
 /// Non-zero positions on `date`, one per asset (the owner's part only, if given).
-pub fn positions_at(s: &Snapshot, date: Date, owner: Option<OwnerId>) -> Vec<Position> {
+pub fn positions_at(s: &Snapshot, date: Date, owner: Option<Holder>) -> Vec<Position> {
     s.assets
         .iter()
         .filter_map(|asset| position_at(s, asset, date, owner))
@@ -149,7 +150,7 @@ pub fn position_at(
     s: &Snapshot,
     asset: &Asset,
     date: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Option<Position> {
     let quantity = quantity_at(s, owner, asset.id, date);
     if quantity.is_zero() {
@@ -181,7 +182,7 @@ pub fn holdings_at(
     s: &Snapshot,
     account_id: AccountId,
     date: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Money {
     s.assets_in(account_id)
         .filter_map(|asset| position_at(s, asset, date, owner))
@@ -262,13 +263,13 @@ pub fn bank_comparison(
     s: &Snapshot,
     account_id: AccountId,
     date: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Option<BankComparison> {
     if !s.holds_assets(account_id) {
         return None;
     }
     let account = s.account(account_id)?;
-    let share = ownership::share_for(&account.owners, owner)?;
+    let share = s.share_for(&account.owners, owner)?;
     let point = latest_balance_at(s, account_id, date)?;
     let balance = s.convert(share.apply(point.amount), &account.currency, point.date)?;
     Some(BankComparison {
@@ -300,7 +301,7 @@ impl NetWorth {
 /// Net worth on `date`, optionally for one owner (their shares of accounts, assets and loans).
 /// Accounts are classified one by one: a positive balance is owned, a negative one is a debt.
 /// An account holding assets adds nothing of its own: its assets are counted as assets.
-pub fn net_worth_at(s: &Snapshot, date: Date, owner: Option<OwnerId>) -> NetWorth {
+pub fn net_worth_at(s: &Snapshot, date: Date, owner: Option<Holder>) -> NetWorth {
     let mut worth = NetWorth::default();
     for account in account_values_at(s, date, owner, None) {
         let counted = account.counted();
@@ -343,7 +344,7 @@ impl Liquidity {
 }
 
 /// See [`Liquidity`]. An account is blocked while its "bloqué jusqu'au" date is after `date`.
-pub fn liquidity_at(s: &Snapshot, date: Date, owner: Option<OwnerId>) -> Liquidity {
+pub fn liquidity_at(s: &Snapshot, date: Date, owner: Option<Holder>) -> Liquidity {
     let mut liquidity = Liquidity::default();
     for value in account_values_at(s, date, owner, None) {
         let counted = value.counted();
@@ -376,12 +377,12 @@ pub fn liquidity_at(s: &Snapshot, date: Date, owner: Option<OwnerId>) -> Liquidi
 pub fn loan_debts_at(
     s: &Snapshot,
     date: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
 ) -> Vec<(crate::ids::LoanId, Money)> {
     s.loans
         .iter()
         .filter_map(|loan| {
-            let share = ownership::share_for(&loan.owners, owner)?;
+            let share = s.share_for(&loan.owners, owner)?;
             let remaining = share.apply(loans::remaining_at(loan, date));
             let remaining = s.convert(remaining, &loan.currency, date)?;
             (!remaining.is_zero()).then_some((loan.id, remaining))
@@ -391,7 +392,7 @@ pub fn loan_debts_at(
 
 /// Positive account balances by account type, asset positions by asset type; zero rows
 /// omitted, largest first (ties in the stable type order).
-pub fn gross_breakdown(s: &Snapshot, date: Date, owner: Option<OwnerId>) -> Vec<BreakdownRow> {
+pub fn gross_breakdown(s: &Snapshot, date: Date, owner: Option<Holder>) -> Vec<BreakdownRow> {
     let mut totals: HashMap<BreakdownKey, Money> = HashMap::new();
     for account in account_values_at(s, date, owner, None) {
         if account.counted().is_positive() {
@@ -431,6 +432,53 @@ mod tests {
 
     fn day() -> Date {
         date(2025, 6, 15)
+    }
+
+    #[test]
+    fn a_group_counts_its_members_shares_added_up() {
+        // Alex (1) and Eva (2) as "Couple"; Léo (3), their child.
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .owner(2, "Eva")
+            .owner(3, "Léo")
+            .owner_group(1, "Couple", &[1, 2])
+            .account_shared(1, &[(1, 5000), (2, 5000)], AccountType::Checking)
+            .account(2, 1, AccountType::Savings)
+            .account(3, 3, AccountType::Savings)
+            .account_shared(4, &[(1, 5000), (3, 5000)], AccountType::Savings)
+            .balance(1, day(), 1_000_000)
+            .balance(2, day(), 200_000)
+            .balance(3, day(), 300_000)
+            .balance(4, day(), 400_000)
+            .asset(1, AssetType::Etf, "World")
+            .trade_shared(
+                &[(1, 6000), (3, 4000)],
+                1,
+                date(2025, 1, 2),
+                TradeSide::Buy,
+                "10",
+                "100",
+            )
+            .price(1, day(), "100")
+            .build();
+        let gross = |owner| net_worth_at(&s, day(), owner).gross;
+        let couple = Some(Holder::Group(1));
+        // Joint account whole, Alex's own savings, half of the account shared with Léo, 60 % of
+        // the ETF; nothing of Léo's own savings.
+        assert_eq!(
+            gross(couple),
+            Money::from_cents(1_000_000 + 200_000 + 200_000 + 60_000)
+        );
+        assert_eq!(
+            gross(couple),
+            gross(Some(Holder::Owner(1))) + gross(Some(Holder::Owner(2)))
+        );
+        assert_eq!(s.account_share(3, couple), None);
+        // A group left with nobody, or deleted: nothing.
+        assert_eq!(gross(Some(Holder::Group(9))), Money::ZERO);
+        assert!(s.includes(couple, 2));
+        assert!(!s.includes(couple, 3));
+        assert_eq!(s.holder_name(Holder::Group(1)), Some("Couple"));
     }
 
     #[test]
@@ -515,12 +563,12 @@ mod tests {
         assert_eq!(liquidity.investments, Money::from_cents(1_050_000));
         // Each owner: their part of the assets, from the trades.
         assert_eq!(
-            broker(Some(1)).unwrap().holdings,
+            broker(Some(Holder::Owner(1))).unwrap().holdings,
             Some(Money::from_cents(500_000))
         );
-        assert!(broker(Some(2)).is_none()); // Eva has no share of the account itself
+        assert!(broker(Some(Holder::Owner(2))).is_none()); // Eva has no share of the account itself
         assert_eq!(
-            net_worth_at(&s, day(), Some(2)).gross,
+            net_worth_at(&s, day(), Some(Holder::Owner(2))).gross,
             Money::from_cents(500_000)
         );
         let compared = bank_comparison(&s, 2, day(), None).unwrap();
@@ -593,14 +641,21 @@ mod tests {
             )
             .build();
         let all = net_worth_at(&s, day(), None);
-        let eva = net_worth_at(&s, day(), Some(2));
+        let eva = net_worth_at(&s, day(), Some(Holder::Owner(2)));
         assert_eq!(all.gross, Money::from_cents(1_000_000 + 100_000));
         assert_eq!(eva.gross, Money::from_cents(500_000 + 40_000));
         // 200 000 € over 100 months at 0 %: one installment (2 000 €) paid on June 1st.
         assert_eq!(all.loan_debts, Money::from_cents(19_800_000));
         assert_eq!(eva.loan_debts, Money::from_cents(9_900_000));
-        assert_eq!(quantity_at(&s, Some(1), 1, day()), Decimal::from(6));
-        assert!(net_worth_at(&s, day(), Some(3)).gross.is_zero());
+        assert_eq!(
+            quantity_at(&s, Some(Holder::Owner(1)), 1, day()),
+            Decimal::from(6)
+        );
+        assert!(
+            net_worth_at(&s, day(), Some(Holder::Owner(3)))
+                .gross
+                .is_zero()
+        );
     }
 
     #[test]

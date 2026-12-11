@@ -17,6 +17,8 @@ const MIGRATIONS: &[(i32, &str)] = &[
     (5, include_str!("../migrations/0005_fx_rates.sql")),
     (6, include_str!("../migrations/0006_enable_banking.sql")),
     (7, include_str!("../migrations/0007_asset_account.sql")),
+    (8, include_str!("../migrations/0008_owner_groups.sql")),
+    (9, include_str!("../migrations/0009_dividends.sql")),
 ];
 
 /// Schema version this build knows.
@@ -185,6 +187,67 @@ mod tests {
             conn.execute("DELETE FROM tx_import_batch WHERE id = 7", [])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn migration_9_accepts_dividends_and_keeps_the_trades_and_their_owners() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.pragma_update(None, "foreign_keys", true).unwrap();
+        apply(&mut conn, None, &MIGRATIONS[..8]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO owner (id, display_name, created_at) VALUES (1, 'A', 't');
+             INSERT INTO asset (id, code, label, type_code, created_at)
+                 VALUES (1, 'IE00B4L5Y983', 'MSCI World', 'ETF', 't');
+             INSERT INTO asset_trade (id, asset_id, trade_date, side, quantity, price,
+                 fees_cents, created_at)
+                 VALUES (5, 1, '2024-01-02', 'BUY', '10', '80.5', 199, 't');
+             INSERT INTO asset_trade_owner (asset_trade_id, owner_id, share_bp)
+                 VALUES (5, 1, 10000);",
+        )
+        .unwrap();
+        assert!(
+            conn.execute(
+                "INSERT INTO asset_trade (asset_id, trade_date, side, quantity, price, created_at)
+                 VALUES (1, '2025-01-02', 'DIVIDEND', '1', '12', 't')",
+                []
+            )
+            .is_err()
+        );
+        apply(&mut conn, None, MIGRATIONS).unwrap();
+
+        let kept: (String, String, i64, i64) = conn
+            .query_row(
+                "SELECT t.side, t.price, t.fees_cents, o.share_bp
+                 FROM asset_trade t JOIN asset_trade_owner o ON o.asset_trade_id = t.id
+                 WHERE t.id = 5",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(kept, ("BUY".into(), "80.5".into(), 199, 10_000));
+        conn.execute(
+            "INSERT INTO asset_trade (asset_id, trade_date, side, quantity, price, created_at)
+             VALUES (1, '2025-01-02', 'DIVIDEND', '1', '12', 't')",
+            [],
+        )
+        .unwrap();
+        assert!(
+            conn.execute(
+                "INSERT INTO asset_trade (asset_id, trade_date, side, quantity, price, created_at)
+                 VALUES (1, '2025-01-02', 'SPLIT', '1', '12', 't')",
+                []
+            )
+            .is_err()
+        );
+        // Owners still cascade with their trade.
+        conn.execute("DELETE FROM asset_trade WHERE id = 5", [])
+            .unwrap();
+        let owners: i64 = conn
+            .query_row("SELECT count(*) FROM asset_trade_owner", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(owners, 0);
     }
 
     #[test]

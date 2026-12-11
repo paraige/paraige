@@ -15,11 +15,11 @@ use gpui_kit::{
     ParentElement as _, Render, SharedString, Styled as _, Subscription, WeakEntity, Window, div,
     px,
 };
-use paraige_core::analytics::{assets, valuation};
+use paraige_core::analytics::{assets, performance, valuation};
 use paraige_core::assets_admin;
 use paraige_core::ids::{AssetId, OwnerId, TradeId};
 use paraige_core::model::{Asset, PricePoint, Trade};
-use paraige_core::ownership::share_for;
+use paraige_core::ownership::{Holder, share_of_owner};
 use paraige_core::snapshot::Snapshot;
 use paraige_core::{Date, Decimal, Money, dates, decimal, format};
 
@@ -225,7 +225,12 @@ impl AdminAssetDetailPage {
         let snapshot = app_state::data(cx).snapshot.clone();
         let locale = locale(cx);
         let today = dates::today();
-        let quantity = valuation::quantity_at(&snapshot, self.owner, self.asset_id, today);
+        let quantity = valuation::quantity_at(
+            &snapshot,
+            self.owner.map(Holder::Owner),
+            self.asset_id,
+            today,
+        );
         // Latest price in any currency, converted (like the Assets page).
         let quote = valuation::latest_quote_at(&snapshot, self.asset_id, today);
         let price =
@@ -233,9 +238,19 @@ impl AdminAssetDetailPage {
         let value = price.map_or(Money::ZERO, |price| {
             Money::try_from_decimal(quantity * price).unwrap_or(Money::ZERO)
         });
-        let (_, invested) = assets::cost_basis(&snapshot, self.asset_id, self.owner, today);
+        let (_, invested) = assets::cost_basis(
+            &snapshot,
+            self.asset_id,
+            self.owner.map(Holder::Owner),
+            today,
+        );
         let gain = value - invested;
         let gain_pct = (!invested.is_zero()).then(|| gain.to_f64() / invested.to_f64() * 100.);
+        let asset_id = self.asset_id;
+        let performance =
+            performance::performance(&snapshot, self.owner.map(Holder::Owner), today, |asset| {
+                asset.id == asset_id
+            });
         let cell = |label: &str, value: AnyElement| {
             v_flex()
                 .gap_0p5()
@@ -301,7 +316,25 @@ impl AdminAssetDetailPage {
                         .child(values::money_colored(cx, gain).text_lg())
                         .child(values::percent_colored(cx, gain_pct).text_sm())
                         .into_any_element(),
-                )),
+                ))
+                .children(performance.as_ref().map(|performance| {
+                    cell(
+                        "assets.annual_return",
+                        annual_return(cx, performance).into_any_element(),
+                    )
+                }))
+                .children(
+                    performance
+                        .filter(|performance| !performance.dividends.is_zero())
+                        .map(|performance| {
+                            cell(
+                                "assets.dividends",
+                                values::money(cx, performance.dividends)
+                                    .text_lg()
+                                    .into_any_element(),
+                            )
+                        }),
+                ),
         )
     }
 
@@ -314,13 +347,16 @@ impl AdminAssetDetailPage {
                 let first = snapshot
                     .trades_of(self.asset_id)
                     .iter()
-                    .find(|trade| share_for(&trade.owners, self.owner).is_some())
+                    .find(|trade| {
+                        self.owner
+                            .is_none_or(|owner| share_of_owner(&trade.owners, owner).is_some())
+                    })
                     .map(|trade| trade.date);
                 match first {
                     Some(start) if start <= today => {
                         let values = assets::position_daily_values(
                             &snapshot,
-                            self.owner,
+                            self.owner.map(Holder::Owner),
                             self.asset_id,
                             start,
                             today,
@@ -395,14 +431,24 @@ impl AdminAssetDetailPage {
         let mut trades: Vec<&Trade> = snapshot
             .trades_of(self.asset_id)
             .iter()
-            .filter(|trade| share_for(&trade.owners, self.owner).is_some())
+            .filter(|trade| {
+                self.owner
+                    .is_none_or(|owner| share_of_owner(&trade.owners, owner).is_some())
+            })
             .collect();
         trades.reverse(); // most recent first
         let rows: Vec<Vec<AnyElement>> = trades
             .iter()
             .map(|trade| {
                 let trade_id = trade.id;
-                let total = Money::try_from_decimal(trade.cost()).unwrap_or(Money::ZERO);
+                let dividend = trade.side == paraige_core::model::TradeSide::Dividend;
+                // A dividend: what was received, net of what was withheld.
+                let total = if dividend {
+                    trade.cash_flow()
+                } else {
+                    trade.cost()
+                };
+                let total = Money::try_from_decimal(total).unwrap_or(Money::ZERO);
                 let side = match trade.side {
                     paraige_core::model::TradeSide::Buy => {
                         values::badge(tr(trade.side.i18n_key()), BadgeKind::Success)
@@ -410,6 +456,15 @@ impl AdminAssetDetailPage {
                     paraige_core::model::TradeSide::Sell => {
                         values::badge(tr(trade.side.i18n_key()), BadgeKind::Warning)
                     }
+                    paraige_core::model::TradeSide::Dividend => {
+                        values::badge(tr(trade.side.i18n_key()), BadgeKind::Info)
+                    }
+                };
+                let dash = || {
+                    div()
+                        .text_color(cx.theme().muted_foreground)
+                        .child("—")
+                        .into_any_element()
                 };
                 vec![
                     div()
@@ -422,12 +477,20 @@ impl AdminAssetDetailPage {
                         .child(owners_label(&snapshot, &trade.owners, locale))
                         .into_any_element(),
                     h_flex().child(side).into_any_element(),
-                    div()
-                        .child(format::decimal(trade.quantity, 6, locale))
-                        .into_any_element(),
-                    div()
-                        .child(format::price_in(trade.price, 4, &trade.currency, locale))
-                        .into_any_element(),
+                    if dividend {
+                        dash()
+                    } else {
+                        div()
+                            .child(format::decimal(trade.quantity, 6, locale))
+                            .into_any_element()
+                    },
+                    if dividend {
+                        dash()
+                    } else {
+                        div()
+                            .child(format::price_in(trade.price, 4, &trade.currency, locale))
+                            .into_any_element()
+                    },
                     values::money_in(cx, trade.fees, &trade.currency).into_any_element(),
                     values::money_in(cx, total, &trade.currency).into_any_element(),
                     Button::new(ElementId::NamedInteger(
@@ -625,7 +688,9 @@ impl Render for AdminAssetDetailPage {
 
         // Holder filter: "Tous" and the owners who ever held the asset.
         let mut choices = vec![(None, tr("common.all"))];
-        for holder in assets_admin::holders(&snapshot, asset_id, dates::today()) {
+        let holders = assets_admin::holders(&snapshot, asset_id, dates::today());
+        let holder_count = holders.len();
+        for holder in holders {
             if let Some(owner) = snapshot.owner(holder.owner_id) {
                 choices.push((Some(holder.owner_id), owner.display_name.clone().into()));
             }
@@ -658,7 +723,8 @@ impl Render for AdminAssetDetailPage {
             )
             .children(account_info(&asset, &snapshot, cx))
             .child(div().flex_1())
-            .child(owner_filter);
+            // A single holder: "Tous" and that holder are the same.
+            .children((holder_count > 1).then_some(owner_filter));
         if let Some(reason) = reason {
             info = info.child(
                 div()
@@ -815,4 +881,26 @@ fn price_table(
         });
     })
     .into_state(window, cx)
+}
+
+/// "+6,8 %" a year and, below, since when; "—" and why when there is no rate.
+pub(crate) fn annual_return(cx: &App, performance: &performance::Performance) -> Div {
+    let detail = match performance.annual_pct {
+        Some(_) => rust_i18n::t!(
+            "assets.annual_return_since",
+            date = format::date(performance.since, locale(cx))
+        )
+        .into_owned(),
+        None => tr("assets.annual_return_none").to_string(),
+    };
+    h_flex()
+        .gap_2()
+        .items_baseline()
+        .child(values::percent_colored(cx, performance.annual_pct).text_lg())
+        .child(
+            div()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(detail),
+        )
 }

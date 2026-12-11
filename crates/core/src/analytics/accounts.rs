@@ -2,8 +2,9 @@
 
 use crate::analytics::valuation;
 use crate::chart_data::PeriodRange;
-use crate::ids::{AccountId, OwnerId};
+use crate::ids::AccountId;
 use crate::model::AccountType;
+use crate::ownership::Holder;
 use crate::ownership::{OwnerShare, Share};
 use crate::snapshot::Snapshot;
 use crate::{Date, Money};
@@ -17,7 +18,7 @@ pub struct AccountsFilter {
     /// `None` = every type.
     pub account_type: Option<AccountType>,
     /// `None` = every owner (full values).
-    pub owner: Option<OwnerId>,
+    pub owner: Option<Holder>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -176,7 +177,7 @@ fn first_value_date(s: &Snapshot, account_id: AccountId) -> Option<Date> {
 /// if given), in the reference currency (RUST/33).
 pub fn holdings_daily_values(
     s: &Snapshot,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     account_id: AccountId,
     start: Date,
     end: Date,
@@ -393,7 +394,7 @@ mod tests {
 
         let eva = AccountsFilter {
             account_type: None,
-            owner: Some(2),
+            owner: Some(Holder::Owner(2)),
         };
         let view = accounts_view(&s, &eva, PeriodRange::All, today);
         assert_eq!(

@@ -10,9 +10,9 @@ use gpui_kit::{
     Styled as _, Subscription, Window, div, px, relative,
 };
 use paraige_core::analytics::loans::{self, LoanDetail};
-use paraige_core::ids::{LoanId, OwnerId};
+use paraige_core::ids::LoanId;
 use paraige_core::model::Loan;
-use paraige_core::ownership::share_for;
+use paraige_core::ownership::Holder;
 use paraige_core::{Date, Money, dates, format};
 
 use crate::app_state::{self, AppData, ViewKey};
@@ -58,14 +58,17 @@ fn progress_bar(cx: &App, paid: u32, total: u32, width: f32) -> Div {
 }
 
 pub struct LoansPage {
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
+    /// The owner filter was changed on the page: it no longer follows the default choice.
+    owner_chosen: bool,
     _data: Subscription,
 }
 
 impl LoansPage {
     pub fn new(cx: &mut Context<Self>) -> Self {
         LoansPage {
-            owner: None,
+            owner: crate::ui::filters::default_holder(cx),
+            owner_chosen: false,
             _data: cx.observe_global::<AppData>(|_, cx| cx.notify()),
         }
     }
@@ -73,6 +76,11 @@ impl LoansPage {
 
 impl Render for LoansPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Until changed on the page, the filter follows the default choice (the page may have
+        // opened before the data was loaded).
+        if !self.owner_chosen {
+            self.owner = crate::ui::filters::default_holder(cx);
+        }
         let snapshot = app_state::data(cx).snapshot.clone();
         let today = dates::today();
         let locale = locale(cx);
@@ -83,8 +91,9 @@ impl Render for LoansPage {
             .child(filters::owner_filter(
                 cx,
                 self.owner,
-                cx.listener(|this, owner: &Option<OwnerId>, _, cx| {
+                cx.listener(|this, owner: &Option<Holder>, _, cx| {
                     this.owner = *owner;
+                    this.owner_chosen = true;
                     cx.notify();
                 }),
             ))
@@ -153,8 +162,9 @@ impl Render for LoansPage {
             .iter()
             .map(|(loan, ended)| {
                 let detail = loans::loan_detail(&snapshot, loan, today);
-                let share =
-                    share_for(&loan.owners, owner).unwrap_or(paraige_core::ownership::Share::FULL);
+                let share = snapshot
+                    .share_for(&loan.owners, owner)
+                    .unwrap_or(paraige_core::ownership::Share::FULL);
                 let muted = cx.theme().muted_foreground;
                 let text = |value: String| {
                     let cell = div().w_full().truncate().child(value);

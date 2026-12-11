@@ -8,9 +8,8 @@ use std::collections::BTreeMap;
 use crate::analytics::recap::in_out_between;
 use crate::analytics::{loans, valuation};
 use crate::dates::{YearMonth, add_days, add_months};
-use crate::ids::OwnerId;
 use crate::model::AssetType;
-use crate::ownership;
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 use crate::{Date, Money};
 
@@ -67,7 +66,7 @@ pub fn class_rates(asset_type: AssetType) -> [f64; 3] {
 /// What the user may set; `None` means "measured in the data".
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ProjectionParams {
-    pub owner: Option<OwnerId>,
+    pub owner: Option<Holder>,
     pub years: u32,
     /// Monthly savings in today's euros (instead of the measured ones).
     pub monthly_savings: Option<Money>,
@@ -228,7 +227,7 @@ pub fn inputs(s: &Snapshot, params: &ProjectionParams, today: Date) -> Projectio
         .loans
         .iter()
         .filter_map(|loan| {
-            let share = ownership::share_for(&loan.owners, owner)?;
+            let share = s.share_for(&loan.owners, owner)?;
             let end = loans::end_date(loan);
             let installment = share.apply(loans::monthly_payment_of(loan));
             let installment = s.convert(installment, &loan.currency, today)?;
@@ -288,7 +287,7 @@ pub fn projection(s: &Snapshot, params: &ProjectionParams, today: Date) -> Proje
         s.loans
             .iter()
             .filter_map(|loan| {
-                let share = ownership::share_for(&loan.owners, owner)?;
+                let share = s.share_for(&loan.owners, owner)?;
                 // At today's rate: the projection is in today's money.
                 let remaining = share.apply(loans::remaining_at(loan, date));
                 Some(euros(s.convert(remaining, &loan.currency, today)?))

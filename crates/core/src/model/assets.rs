@@ -234,15 +234,19 @@ pub struct PricePoint {
 pub enum TradeSide {
     Buy,
     Sell,
+    /// Dividend, coupon or distribution received: money in, quantity unchanged. Stored as
+    /// quantity 1 × price = gross amount; the fees are the taxes and fees withheld.
+    Dividend,
 }
 
 impl TradeSide {
-    pub const ALL: [TradeSide; 2] = [TradeSide::Buy, TradeSide::Sell];
+    pub const ALL: [TradeSide; 3] = [TradeSide::Buy, TradeSide::Sell, TradeSide::Dividend];
 
     pub fn code(self) -> &'static str {
         match self {
             TradeSide::Buy => "BUY",
             TradeSide::Sell => "SELL",
+            TradeSide::Dividend => "DIVIDEND",
         }
     }
 
@@ -256,11 +260,12 @@ impl TradeSide {
         match self {
             TradeSide::Buy => "trade_side.BUY",
             TradeSide::Sell => "trade_side.SELL",
+            TradeSide::Dividend => "trade_side.DIVIDEND",
         }
     }
 }
 
-/// Purchase or sale of an asset by an owner.
+/// Purchase or sale of an asset by an owner, or a dividend received on it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trade {
     pub id: TradeId,
@@ -280,17 +285,29 @@ pub struct Trade {
 }
 
 impl Trade {
-    /// `+quantity` for a purchase, `-quantity` for a sale.
+    /// `+quantity` for a purchase, `-quantity` for a sale, zero for a dividend.
     pub fn signed_quantity(&self) -> Decimal {
         match self.side {
             TradeSide::Buy => self.quantity,
             TradeSide::Sell => -self.quantity,
+            TradeSide::Dividend => Decimal::ZERO,
         }
     }
 
     /// `quantity × price + fees`.
     pub fn cost(&self) -> Decimal {
         self.quantity * self.price + self.fees.to_decimal()
+    }
+
+    /// Money that went out (negative: a purchase, fees included) or came in (positive: a sale
+    /// or a dividend, net of fees), in the trade's currency.
+    pub fn cash_flow(&self) -> Decimal {
+        let gross = self.quantity * self.price;
+        let fees = self.fees.to_decimal();
+        match self.side {
+            TradeSide::Buy => -(gross + fees),
+            TradeSide::Sell | TradeSide::Dividend => gross - fees,
+        }
     }
 }
 
@@ -387,7 +404,12 @@ mod tests {
         };
         assert_eq!(trade.signed_quantity(), dec("2.5"));
         assert_eq!(trade.cost(), dec("252.24"));
+        assert_eq!(trade.cash_flow(), dec("-252.24"));
         trade.side = TradeSide::Sell;
         assert_eq!(trade.signed_quantity(), dec("-2.5"));
+        assert_eq!(trade.cash_flow(), dec("248.26"));
+        trade.side = TradeSide::Dividend;
+        assert_eq!(trade.signed_quantity(), Decimal::ZERO);
+        assert_eq!(trade.cash_flow(), dec("248.26"));
     }
 }

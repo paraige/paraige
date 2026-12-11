@@ -12,8 +12,8 @@ use gpui_kit::{
 };
 use paraige_core::analytics::assets::{self, AssetsFilter, AssetsView, HoldingKey, HoldingRow};
 use paraige_core::chart_data::PeriodRange;
-use paraige_core::ids::OwnerId;
 use paraige_core::model::AssetType;
+use paraige_core::ownership::Holder;
 use paraige_core::snapshot::Snapshot;
 use paraige_core::{Date, dates, format};
 
@@ -63,7 +63,7 @@ impl AssetsPage {
         if self
             .filter
             .owner
-            .is_some_and(|owner| data.snapshot.owner(owner).is_none())
+            .is_some_and(|owner| data.snapshot.holder_name(owner).is_none())
         {
             self.filter.owner = None;
         }
@@ -83,7 +83,7 @@ impl AssetsPage {
         self.refresh(window, cx);
     }
 
-    fn set_owner(&mut self, owner: Option<OwnerId>, window: &mut Window, cx: &mut Context<Self>) {
+    fn set_owner(&mut self, owner: Option<Holder>, window: &mut Window, cx: &mut Context<Self>) {
         self.filter.owner = owner;
         self.refresh(window, cx);
     }
@@ -260,7 +260,7 @@ impl Render for AssetsPage {
         let owners = filters::owner_filter(
             cx,
             self.filter.owner,
-            cx.listener(|this, owner: &Option<OwnerId>, window, cx| {
+            cx.listener(|this, owner: &Option<Holder>, window, cx| {
                 this.set_owner(*owner, window, cx)
             }),
         );
@@ -290,6 +290,12 @@ impl Render for AssetsPage {
                         .text_color(cx.theme().muted_foreground)
                         .child(tr("assets.tax_note")),
                 )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(tr("assets.annual_return_help")),
+                )
                 .into_any_element()
         };
         layout::page(cx, tr("nav.assets"), actions, content)
@@ -300,8 +306,8 @@ fn compute(filter: &AssetsFilter, range: PeriodRange, cx: &App) -> AssetsView {
     assets::assets_view(&app_state::data(cx).snapshot, filter, range, dates::today())
 }
 
-/// "Tous": type, value, invested, gain, %; one row opens that type.
-/// One type: asset, holders, quantity, price and its date, value, invested, gain, %.
+/// "Tous": type, value, gain, %, annual return, invested (dividends); one row opens that type.
+/// One type: asset, the same, then quantity, price and its date, holders.
 fn build_table(
     filter: &AssetsFilter,
     view: &AssetsView,
@@ -320,13 +326,19 @@ fn build_table(
         if by_asset {
             ColumnDef::text("asset", tr("assets.asset"), 160.)
         } else {
-            ColumnDef::text("type", tr("assets.type"), 160.)
+            ColumnDef::text("type", tr("assets.type"), 108.)
         },
-        ColumnDef::number("value", tr("assets.value"), 120.),
-        ColumnDef::number("gain", tr("assets.gain"), 120.),
+        ColumnDef::number("value", tr("assets.value"), 114.),
+        ColumnDef::number("gain", tr("assets.gain"), 124.),
         ColumnDef::number("gain_pct", "%", 84.),
-        ColumnDef::number("invested", tr("assets.invested"), 120.),
+        ColumnDef::number("annual", tr("assets.annual_return_short"), 88.),
+        ColumnDef::number("invested", tr("assets.invested"), 114.),
     ];
+    // Only for those who receive some (most ETFs reinvest them).
+    let show_dividends = !view.total_dividends.is_zero();
+    if show_dividends {
+        columns.push(ColumnDef::number("dividends", tr("assets.dividends"), 110.));
+    }
     if by_asset {
         columns.push(ColumnDef::number("quantity", tr("assets.quantity"), 96.));
         columns.push(ColumnDef::number("price", tr("assets.price"), 110.));
@@ -345,8 +357,12 @@ fn build_table(
                 Cell::Money(row.value),
                 Cell::MoneyColored(row.gain),
                 Cell::Percent(row.gain_pct),
+                Cell::Percent(row.annual_pct),
                 Cell::Money(row.invested),
             ];
+            if show_dividends {
+                cells.push(Cell::Money(row.dividends));
+            }
             if by_asset {
                 cells.push(Cell::Text(
                     row.quantity
@@ -392,8 +408,12 @@ fn build_table(
         Cell::Money(view.total),
         Cell::MoneyColored(total_gain),
         Cell::Percent(total_pct),
+        Cell::Percent(view.total_annual_pct),
         Cell::Money(view.total_invested),
     ];
+    if show_dividends {
+        footer.push(Cell::Money(view.total_dividends));
+    }
     footer.resize(columns.len(), Cell::Empty);
 
     let mut table = SimpleTable::new(columns, rows)

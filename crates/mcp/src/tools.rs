@@ -15,11 +15,11 @@ use paraige_core::analytics::recurring::{
 use paraige_core::analytics::spending::{GroupBy, spending};
 use paraige_core::analytics::tx_query::{self, CategoryFilter, TxFilter, TxSort, TxSortKey};
 use paraige_core::analytics::valuation::{self, BreakdownKey, NetWorth};
-use paraige_core::analytics::{accounts, assets, budgets, loans};
+use paraige_core::analytics::{accounts, assets, budgets, loans, performance};
 use paraige_core::dates::{YearMonth, add_months};
-use paraige_core::ids::{AccountId, CategoryId, OwnerId};
+use paraige_core::ids::{AccountId, CategoryId};
 use paraige_core::model::AssetType;
-use paraige_core::ownership;
+use paraige_core::ownership::Holder;
 use paraige_core::settings::Settings;
 use paraige_core::snapshot::Snapshot;
 use paraige_core::text::search_key;
@@ -58,7 +58,7 @@ fn tool(name: &str, title: &str, description: &str, properties: Value, required:
 }
 
 fn owner_property() -> Value {
-    json!({ "type": "string", "description": "Owner name or id (see list_owners). Omit for the whole household; with an owner, only their share of joint accounts, assets and loans counts." })
+    json!({ "type": "string", "description": "Owner or group of owners, by name or id (see list_owners). Omit for the whole household; with an owner, only their share of joint accounts, assets and loans counts; with a group, its members' shares added up." })
 }
 
 pub fn definitions() -> Vec<Value> {
@@ -74,7 +74,7 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "list_owners",
             "Owners",
-            "The people of the household.",
+            "The people of the household, and the groups of them (\"Couple\"…) usable as the owner of the other tools.",
             json!({}),
             &[],
         ),
@@ -159,7 +159,7 @@ pub fn definitions() -> Vec<Value> {
         tool(
             "assets",
             "Assets",
-            "Assets held today (ETFs, stocks, crypto, gold, silver, watches, cars, property): quantity, latest price and its date, value, amount invested (average cost), unrealized gain, and the account holding it if any.",
+            "Assets held today (ETFs, stocks, crypto, gold, silver, watches, cars, property): quantity, latest price and its date, value, amount invested (average cost), unrealized gain, annual return (money-weighted, like XIRR: purchase dates, sales and dividends included; null under a year of history), net dividends received, and the account holding it if any; plus the same annual return and dividends for the whole portfolio shown (sold assets included).",
             json!({ "type": { "type": "string", "description": "etf, stock, crypto, gold, silver, watch, car or house" }, "owner": owner() }),
             &[],
         ),
@@ -254,8 +254,9 @@ fn month_arg(args: &Value, key: &str, cx: &Context) -> Result<YearMonth, String>
     }
 }
 
-/// An owner by id or name (case and accents ignored).
-fn owner_arg(args: &Value, cx: &Context) -> Result<Option<OwnerId>, String> {
+/// An owner or a group of owners, by name or id (case and accents ignored). A group is also
+/// found by "group:ID"; a name shared by an owner and a group means the owner.
+fn owner_arg(args: &Value, cx: &Context) -> Result<Option<Holder>, String> {
     let Some(value) = args.get("owner").filter(|v| !v.is_null()) else {
         return Ok(None);
     };
@@ -264,16 +265,25 @@ fn owner_arg(args: &Value, cx: &Context) -> Result<Option<OwnerId>, String> {
         .map(|id| id.to_string())
         .or_else(|| value.as_str().map(str::to_string))
         .unwrap_or_default();
-    if wanted.trim().is_empty() {
+    let wanted = wanted.trim();
+    if wanted.is_empty() {
         return Ok(None);
     }
-    cx.s.owners
+    if let Some(holder @ Holder::Group(id)) = Holder::from_code(wanted)
+        && cx.s.owner_group(id).is_some()
+    {
+        return Ok(Some(holder));
+    }
+    let owner = cx.s.owners.iter().find(|owner| {
+        owner.id.to_string() == wanted || search_key(&owner.display_name) == search_key(wanted)
+    });
+    if let Some(owner) = owner {
+        return Ok(Some(Holder::Owner(owner.id)));
+    }
+    cx.s.owner_groups
         .iter()
-        .find(|owner| {
-            owner.id.to_string() == wanted.trim()
-                || search_key(&owner.display_name) == search_key(&wanted)
-        })
-        .map(|owner| Some(owner.id))
+        .find(|group| search_key(&group.name) == search_key(wanted))
+        .map(|group| Some(Holder::Group(group.id)))
         .ok_or_else(|| format!("Unknown owner {wanted}: see list_owners."))
 }
 
@@ -330,9 +340,9 @@ fn category_name(cx: &Context, category: CategoryKey) -> String {
         .map_or_else(|| "Uncategorized".to_string(), |c| c.name.clone())
 }
 
-fn owner_name(cx: &Context, owner: Option<OwnerId>) -> Value {
-    match owner.and_then(|id| cx.s.owner(id)) {
-        Some(owner) => json!(owner.display_name),
+fn owner_name(cx: &Context, owner: Option<Holder>) -> Value {
+    match owner.and_then(|holder| cx.s.holder_name(holder)) {
+        Some(name) => json!(name),
         None => json!("whole household"),
     }
 }
@@ -423,7 +433,21 @@ fn list_owners(cx: &Context) -> Value {
             .iter()
             .map(|owner| json!({ "id": owner.id, "name": owner.display_name }))
             .collect();
-    json!({ "owners": owners })
+    // Groups ("Couple"…): their members' shares added up.
+    let groups: Vec<Value> = cx
+        .s
+        .owner_groups
+        .iter()
+        .map(|group| {
+            let members: Vec<&str> = group
+                .members
+                .iter()
+                .filter_map(|id| cx.s.owner(*id).map(|owner| owner.display_name.as_str()))
+                .collect();
+            json!({ "id": Holder::Group(group.id).code(), "name": group.name, "members": members })
+        })
+        .collect();
+    json!({ "owners": owners, "groups": groups })
 }
 
 fn list_accounts(args: &Value, cx: &Context) -> Answer {
@@ -433,7 +457,7 @@ fn list_accounts(args: &Value, cx: &Context) -> Answer {
         .accounts
         .iter()
         .filter_map(|account| {
-            let share = ownership::share_for(&account.owners, owner)?;
+            let share = cx.s.share_for(&account.owners, owner)?;
             let balance = valuation::latest_balance_at(cx.s, account.id, cx.today);
             let owners: Vec<Value> = account
                 .owners
@@ -834,6 +858,8 @@ fn assets_tool(args: &Value, cx: &Context) -> Answer {
         .filter_map(|position| {
             let asset = cx.s.asset(position.asset_id)?;
             let (_, invested) = assets::cost_basis(cx.s, asset.id, owner, cx.today);
+            let performance =
+                performance::performance(cx.s, owner, cx.today, |other| other.id == asset.id);
             Some(json!({
                 "name": asset.label,
                 "type": position.asset_type.code().to_lowercase(),
@@ -846,10 +872,18 @@ fn assets_tool(args: &Value, cx: &Context) -> Answer {
                 "value": euros(position.value),
                 "invested": euros(invested),
                 "unrealized_gain": euros(position.value - invested),
+                "annual_return_pct": performance.as_ref().and_then(|p| p.annual_pct).map(round_pct),
+                "dividends_received": performance.map(|p| euros(p.dividends)),
                 "account": asset.account_id.map(|id| cx.s.account_label(id)),
             }))
         })
         .collect();
+    // All the assets of the scope, those sold since included.
+    let total = performance::performance(cx.s, owner, cx.today, |asset| {
+        wanted
+            .as_deref()
+            .is_none_or(|t| asset.asset_type.code() == t)
+    });
     if wanted.is_some()
         && AssetType::ALL
             .iter()
@@ -857,7 +891,19 @@ fn assets_tool(args: &Value, cx: &Context) -> Answer {
     {
         return Err("type: etf, stock, crypto, gold, silver, watch, car or house".into());
     }
-    Ok(json!({ "owner": owner_name(cx, owner), "date": cx.today.to_string(), "assets": rows }))
+    Ok(json!({
+        "owner": owner_name(cx, owner),
+        "date": cx.today.to_string(),
+        "assets": rows,
+        "portfolio_annual_return_pct": total.as_ref().and_then(|p| p.annual_pct).map(round_pct),
+        "portfolio_dividends_received": total.as_ref().map(|p| euros(p.dividends)),
+        "portfolio_since": total.map(|p| p.since.to_string()),
+    }))
+}
+
+/// 6.8432 -> 6.84.
+fn round_pct(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
 }
 
 fn loans_tool(args: &Value, cx: &Context) -> Answer {
@@ -867,7 +913,7 @@ fn loans_tool(args: &Value, cx: &Context) -> Answer {
         .loans
         .iter()
         .filter_map(|loan| {
-            let share = ownership::share_for(&loan.owners, owner)?;
+            let share = cx.s.share_for(&loan.owners, owner)?;
             let detail = loans::loan_detail(cx.s, loan, cx.today);
             Some(json!({
                 "name": loan.name,

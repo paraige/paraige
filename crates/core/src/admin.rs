@@ -4,7 +4,7 @@
 //! Validation errors are i18n keys, shown under the field.
 
 use crate::Date;
-use crate::ids::{AccountId, BankId, CategoryId, OwnerId};
+use crate::ids::{AccountId, BankId, CategoryId, OwnerGroupId, OwnerId};
 use crate::model::BalancePoint;
 use crate::ownership::OwnerShare;
 use crate::snapshot::Snapshot;
@@ -318,6 +318,45 @@ pub fn validate_owner_name(
     Ok(name.to_string())
 }
 
+/// A group of owners checked before saving: trimmed name, required, at most 60 characters,
+/// unique among the groups and the owners (they share the filter); at least 2 members.
+/// `except`: the group being edited. Errors are i18n keys.
+pub fn validate_owner_group(
+    s: &Snapshot,
+    name: &str,
+    members: &[OwnerId],
+    except: Option<OwnerGroupId>,
+) -> Result<String, &'static str> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("admin.error.required");
+    }
+    if name.chars().count() > OWNER_NAME_MAX {
+        return Err("admin.error.too_long");
+    }
+    let key = search_key(name);
+    let taken_by_group = s
+        .owner_groups
+        .iter()
+        .any(|group| Some(group.id) != except && search_key(&group.name) == key);
+    let taken_by_owner = s
+        .owners
+        .iter()
+        .any(|owner| search_key(&owner.display_name) == key);
+    if taken_by_group || taken_by_owner {
+        return Err("admin.error.duplicate");
+    }
+    let count = s
+        .owners
+        .iter()
+        .filter(|owner| members.contains(&owner.id))
+        .count();
+    if count < 2 {
+        return Err("owners.group_members_min");
+    }
+    Ok(name.to_string())
+}
+
 /// Trimmed bank name: required and unique (case and accents ignored).
 pub fn validate_bank_name(
     s: &Snapshot,
@@ -384,6 +423,45 @@ mod tests {
     use crate::model::{AccountType, AssetType, TradeSide};
     use crate::ownership::sole_owner;
     use crate::test_support::SnapshotBuilder;
+
+    #[test]
+    fn owner_groups_need_a_free_name_and_two_members() {
+        let s = SnapshotBuilder::new()
+            .owner(1, "Alex")
+            .owner(2, "Eva")
+            .owner(3, "Léo")
+            .owner_group(1, "Couple", &[1, 2])
+            .build();
+        assert_eq!(
+            validate_owner_group(&s, " Parents ", &[1, 2], None),
+            Ok("Parents".into())
+        );
+        assert_eq!(
+            validate_owner_group(&s, "couple", &[1, 3], None),
+            Err("admin.error.duplicate")
+        );
+        assert_eq!(
+            validate_owner_group(&s, "Couple", &[1, 3], Some(1)),
+            Ok("Couple".into())
+        );
+        assert_eq!(
+            validate_owner_group(&s, "Léo", &[1, 3], None),
+            Err("admin.error.duplicate")
+        );
+        assert_eq!(
+            validate_owner_group(&s, "", &[1, 3], None),
+            Err("admin.error.required")
+        );
+        assert_eq!(
+            validate_owner_group(&s, "Seul", &[1], None),
+            Err("owners.group_members_min")
+        );
+        // An owner deleted meanwhile does not count.
+        assert_eq!(
+            validate_owner_group(&s, "Duo", &[1, 9], None),
+            Err("owners.group_members_min")
+        );
+    }
 
     #[test]
     fn starter_categories_cover_income_savings_and_transfers() {

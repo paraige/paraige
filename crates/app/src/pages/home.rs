@@ -13,7 +13,7 @@ use paraige_core::analytics::accounts::AccountsFilter;
 use paraige_core::analytics::assets::AssetsFilter;
 use paraige_core::analytics::home::{self, DebtRow, HomeView};
 use paraige_core::analytics::valuation::{self, BreakdownKey};
-use paraige_core::ids::OwnerId;
+use paraige_core::ownership::Holder;
 use paraige_core::{Money, dates, format};
 
 use crate::app_state::{self, AppData, ViewKey};
@@ -23,7 +23,9 @@ use crate::ui::charts::{self, Item};
 use crate::ui::{feedback, filters, forms, kpi, layout, locale, palette, values};
 
 pub struct HomePage {
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
+    /// The owner filter was changed on the page: it no longer follows the default choice.
+    owner_chosen: bool,
     view: HomeView,
     /// Types owned by anyone, in stable order: a type's color is its position here, so that
     /// it does not change with the owner filter (and 8 types get 8 distinct colors).
@@ -44,7 +46,8 @@ pub struct HomePage {
 impl HomePage {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let mut page = HomePage {
-            owner: None,
+            owner: crate::ui::filters::default_holder(cx),
+            owner_chosen: false,
             view: home::home_view(&app_state::data(cx).snapshot, None, dates::today()),
             color_keys: Vec::new(),
             key: app_state::view_key(cx),
@@ -65,11 +68,16 @@ impl HomePage {
 
     /// Recomputes the view model (new snapshot or filter change).
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        // Until changed on the page, the filter follows the default choice: the page may have
+        // opened before the data was loaded (Home, at start).
+        if !self.owner_chosen {
+            self.owner = crate::ui::filters::default_holder(cx);
+        }
         let data = app_state::data(cx);
         // An owner that no longer exists falls back to "all".
         if self
             .owner
-            .is_some_and(|owner| data.snapshot.owner(owner).is_none())
+            .is_some_and(|owner| data.snapshot.holder_name(owner).is_none())
         {
             self.owner = None;
         }
@@ -372,8 +380,9 @@ impl Render for HomePage {
         let owner_filter = filters::owner_filter(
             cx,
             self.owner,
-            cx.listener(|this, owner: &Option<OwnerId>, _, cx| {
+            cx.listener(|this, owner: &Option<Holder>, _, cx| {
                 this.owner = *owner;
+                this.owner_chosen = true;
                 this.refresh(cx);
                 cx.notify();
             }),

@@ -4,8 +4,9 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use crate::dates::add_days;
-use crate::ids::{AccountId, CategoryId, OwnerId, TxId};
+use crate::ids::{AccountId, CategoryId, TxId};
 use crate::model::Tx;
+use crate::ownership::Holder;
 use crate::ownership::Share;
 use crate::snapshot::Snapshot;
 use crate::text::search_key;
@@ -23,7 +24,7 @@ pub enum CategoryFilter {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TxFilter {
     /// Transactions of the accounts this owner holds a share of.
-    pub owner: Option<OwnerId>,
+    pub owner: Option<Holder>,
     pub account: Option<AccountId>,
     /// Included.
     pub from: Option<Date>,
@@ -188,7 +189,7 @@ pub struct TxSummary {
 
 /// Count and totals of the transactions; with an owner, each amount × that owner's share of
 /// the account (RUST/00-architecture.md §4.1).
-pub fn summarize(s: &Snapshot, ids: &[TxId], owner: Option<OwnerId>) -> TxSummary {
+pub fn summarize(s: &Snapshot, ids: &[TxId], owner: Option<Holder>) -> TxSummary {
     let mut summary = TxSummary {
         count: ids.len(),
         ..TxSummary::default()
@@ -276,7 +277,7 @@ mod tests {
         );
         assert_eq!(
             count(TxFilter {
-                owner: Some(2),
+                owner: Some(Holder::Owner(2)),
                 ..TxFilter::default()
             }),
             2,
@@ -315,7 +316,7 @@ mod tests {
         );
         assert_eq!(
             count(TxFilter {
-                owner: Some(2),
+                owner: Some(Holder::Owner(2)),
                 category: CategoryFilter::Is(1),
                 from: Some(date(2025, 4, 1)),
                 ..TxFilter::default()
@@ -368,13 +369,13 @@ mod tests {
         let eva = query(
             &s,
             &TxFilter {
-                owner: Some(2),
+                owner: Some(Holder::Owner(2)),
                 ..TxFilter::default()
             },
             TxSort::default(),
         );
         assert_eq!(
-            summarize(&s, &eva, Some(2)).total_out,
+            summarize(&s, &eva, Some(Holder::Owner(2))).total_out,
             Money::from_cents(-6_400)
         );
     }

@@ -11,6 +11,7 @@ mod admin_budgets;
 mod admin_categories;
 mod admin_forms;
 mod admin_loans;
+mod admin_owner_groups;
 mod admin_owners;
 mod assets;
 mod cashflow;

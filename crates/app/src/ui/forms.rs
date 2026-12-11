@@ -148,10 +148,18 @@ pub fn bank_choices(s: &Snapshot) -> Vec<Choice> {
 /// Category ids are always positive.
 pub const UNCATEGORIZED_CHOICE: i64 = -1;
 
-/// Filter selects: "Tous" (`None`) first.
-pub fn owner_filter_choices(s: &Snapshot) -> Vec<Choice> {
+/// Owner filter selects: "Tous" (`None`) first, then what the owner filter offers (owners,
+/// groups); values from `Holder::to_choice`.
+pub fn owner_filter_choices(
+    s: &Snapshot,
+    settings: &paraige_core::settings::Settings,
+) -> Vec<Choice> {
     let mut choices = vec![Choice::new(tr("common.all"), None)];
-    choices.extend(owner_choices(s));
+    choices.extend(
+        crate::ui::filters::holder_choices(s, settings)
+            .into_iter()
+            .map(|(holder, name)| Choice::new(name, Some(holder.to_choice()))),
+    );
     choices
 }
 

@@ -1,7 +1,8 @@
 //! View model of the Home page: gross wealth, debts, net worth, breakdown (RUST/07).
 
 use crate::analytics::valuation::{self, BreakdownRow, NetWorth};
-use crate::ids::{AssetId, LoanId, OwnerId};
+use crate::ids::{AssetId, LoanId};
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 use crate::{Date, Money};
 
@@ -34,7 +35,7 @@ pub struct HomeView {
     pub assets_without_price: Vec<AssetId>,
 }
 
-pub fn home_view(s: &Snapshot, owner: Option<OwnerId>, today: Date) -> HomeView {
+pub fn home_view(s: &Snapshot, owner: Option<Holder>, today: Date) -> HomeView {
     let net_worth = valuation::net_worth_at(s, today, owner);
 
     let mut loans = valuation::loan_debts_at(s, today, owner);

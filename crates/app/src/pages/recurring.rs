@@ -15,7 +15,8 @@ use gpui_kit::{
 use paraige_core::analytics::recurring::{
     RecurringFilter, RecurringMonth, default_recurring_categories, recurring_month,
 };
-use paraige_core::ids::{AccountId, CategoryId, OwnerId};
+use paraige_core::ids::{AccountId, CategoryId};
+use paraige_core::ownership::Holder;
 use paraige_core::{Money, YearMonth, dates, format};
 
 use crate::app_state::{self, AppData, ViewKey};
@@ -30,7 +31,9 @@ const MIN_WEEK_HEIGHT: f32 = 80.;
 
 pub struct RecurringPage {
     month: YearMonth,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
+    /// The owner filter was changed on the page: it no longer follows the default choice.
+    owner_chosen: bool,
     account: Option<AccountId>,
     account_select: ChoiceSelect,
     /// Category to add to the selection.
@@ -63,7 +66,8 @@ impl RecurringPage {
         let empty = forms::choice_select(Vec::new(), None, window, cx);
         let mut page = RecurringPage {
             month: YearMonth::current(),
-            owner: None,
+            owner: crate::ui::filters::default_holder(cx),
+            owner_chosen: false,
             account: None,
             account_select: empty.clone(),
             add_select: empty,
@@ -132,6 +136,11 @@ impl RecurringPage {
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        // Until changed on the page, the filter follows the default choice: the page may have
+        // opened before the data was loaded (Home, at start).
+        if !self.owner_chosen {
+            self.owner = crate::ui::filters::default_holder(cx);
+        }
         let snapshot = app_state::data(cx).snapshot.clone();
         let filter = RecurringFilter {
             owner: self.owner,
@@ -420,8 +429,9 @@ impl Render for RecurringPage {
         let owners = filters::owner_filter(
             cx,
             self.owner,
-            cx.listener(|this, owner: &Option<OwnerId>, _, cx| {
+            cx.listener(|this, owner: &Option<Holder>, _, cx| {
                 this.owner = *owner;
+                this.owner_chosen = true;
                 this.refresh(cx);
             }),
         );

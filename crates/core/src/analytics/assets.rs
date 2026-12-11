@@ -3,11 +3,11 @@
 
 use std::collections::HashMap;
 
-use crate::analytics::valuation;
+use crate::analytics::{performance, valuation};
 use crate::chart_data::PeriodRange;
 use crate::ids::{AssetId, OwnerId};
 use crate::model::{AssetType, TradeSide};
-use crate::ownership;
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 use crate::{Date, Decimal, Money};
 
@@ -17,7 +17,7 @@ pub struct AssetsFilter {
     /// `None` = every type: one row per type. A type: one row per asset.
     pub asset_type: Option<AssetType>,
     /// `None` = every owner (full values).
-    pub owner: Option<OwnerId>,
+    pub owner: Option<Holder>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -45,6 +45,11 @@ pub struct HoldingRow {
     pub gain: Money,
     /// gain / invested × 100; `None` when nothing was invested.
     pub gain_pct: Option<f64>,
+    /// Annualized return (money-weighted, sales and dividends included), in %; `None` under a
+    /// year of history (`performance::performance`). For a type: its assets sold since too.
+    pub annual_pct: Option<f64>,
+    /// Dividends received, net.
+    pub dividends: Money,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -53,6 +58,9 @@ pub struct AssetsView {
     pub rows: Vec<HoldingRow>,
     pub total: Money,
     pub total_invested: Money,
+    /// Annualized return of everything shown (sold assets of the scope included).
+    pub total_annual_pct: Option<f64>,
+    pub total_dividends: Money,
     /// Types with at least one non-zero position (the type tabs).
     pub available_types: Vec<AssetType>,
     pub chart_start: Date,
@@ -89,7 +97,14 @@ pub fn assets_view(
                 entry.1 += invested;
             }
             for (asset_type, (value, invested)) in by_type {
-                rows.push(holding(HoldingKey::Type(asset_type), value, invested));
+                let mut row = holding(HoldingKey::Type(asset_type), value, invested);
+                with_performance(
+                    &mut row,
+                    performance::performance(s, filter.owner, today, |asset| {
+                        asset.asset_type == asset_type
+                    }),
+                );
+                rows.push(row);
             }
         }
         Some(asset_type) => {
@@ -107,6 +122,12 @@ pub fn assets_view(
                 row.price = position.price;
                 row.price_date = position.price_date;
                 row.native_price = position.native_price.clone();
+                with_performance(
+                    &mut row,
+                    performance::performance(s, filter.owner, today, |asset| {
+                        asset.id == position.asset_id
+                    }),
+                );
                 if filter.owner.is_none() {
                     row.holders = holders(s, position.asset_id, today);
                 }
@@ -118,6 +139,11 @@ pub fn assets_view(
     rows.sort_by_key(|row| std::cmp::Reverse(row.value)); // largest first
     let total = rows.iter().map(|row| row.value).sum();
     let total_invested = rows.iter().map(|row| row.invested).sum();
+    let total_performance = performance::performance(s, filter.owner, today, |asset| {
+        filter
+            .asset_type
+            .is_none_or(|asset_type| asset.asset_type == asset_type)
+    });
 
     // Every asset of the shown scope that the owner ever traded, sold ones included.
     let charted: Vec<(AssetId, AssetType)> = s
@@ -131,7 +157,7 @@ pub fn assets_view(
         .filter(|asset| {
             s.trades_of(asset.id)
                 .iter()
-                .any(|trade| ownership::share_for(&trade.owners, filter.owner).is_some())
+                .any(|trade| s.share_for(&trade.owners, filter.owner).is_some())
         })
         .map(|asset| (asset.id, asset.asset_type))
         .collect();
@@ -171,6 +197,10 @@ pub fn assets_view(
         rows,
         total,
         total_invested,
+        total_annual_pct: total_performance
+            .as_ref()
+            .and_then(|performance| performance.annual_pct),
+        total_dividends: total_performance.map_or(Money::ZERO, |performance| performance.dividends),
         available_types,
         chart_start,
         series,
@@ -190,6 +220,15 @@ fn holding(key: HoldingKey, value: Money, invested: Money) -> HoldingRow {
         invested,
         gain,
         gain_pct: (!invested.is_zero()).then(|| gain.to_f64() / invested.to_f64() * 100.0),
+        annual_pct: None,
+        dividends: Money::ZERO,
+    }
+}
+
+fn with_performance(row: &mut HoldingRow, performance: Option<performance::Performance>) {
+    if let Some(performance) = performance {
+        row.annual_pct = performance.annual_pct;
+        row.dividends = performance.dividends;
     }
 }
 
@@ -197,7 +236,9 @@ fn holding(key: HoldingKey, value: Money, invested: Money) -> HoldingRow {
 pub(crate) fn holders(s: &Snapshot, asset_id: AssetId, date: Date) -> Vec<OwnerId> {
     s.owners
         .iter()
-        .filter(|owner| !valuation::quantity_at(s, Some(owner.id), asset_id, date).is_zero())
+        .filter(|owner| {
+            !valuation::quantity_at(s, Some(Holder::Owner(owner.id)), asset_id, date).is_zero()
+        })
         .map(|owner| owner.id)
         .collect()
 }
@@ -221,7 +262,7 @@ fn add_into(total: &mut Vec<f64>, values: &[f64]) {
 /// when the quantity or the price changes (500 positions × 20 years in a few milliseconds).
 pub fn position_daily_values(
     s: &Snapshot,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     asset_id: AssetId,
     start: Date,
     end: Date,
@@ -234,7 +275,7 @@ pub fn position_daily_values(
         .iter()
         .filter(|trade| trade.date <= end)
         .filter_map(|trade| {
-            let share = ownership::share_for(&trade.owners, owner)?;
+            let share = s.share_for(&trade.owners, owner)?;
             Some((
                 day_number(start, trade.date),
                 share.apply_decimal(trade.signed_quantity()),
@@ -323,7 +364,7 @@ fn days_between(start: Date, end: Date) -> Option<i64> {
 pub fn cost_basis(
     s: &Snapshot,
     asset_id: AssetId,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     date: Date,
 ) -> (Decimal, Money) {
     let mut quantity = Decimal::ZERO;
@@ -333,7 +374,7 @@ pub fn cost_basis(
         .iter()
         .take_while(|trade| trade.date <= date)
     {
-        let Some(share) = ownership::share_for(&trade.owners, owner) else {
+        let Some(share) = s.share_for(&trade.owners, owner) else {
             continue;
         };
         let traded = share.apply_decimal(trade.quantity);
@@ -351,6 +392,7 @@ pub fn cost_basis(
                 }
                 quantity -= traded;
             }
+            TradeSide::Dividend => {}
         }
     }
     let cost = Money::try_from_decimal(cost.max(Decimal::ZERO)).unwrap_or(Money::ZERO);
@@ -499,7 +541,7 @@ mod tests {
         let s = sample();
         let eva_gold = AssetsFilter {
             asset_type: Some(AssetType::Gold),
-            owner: Some(2),
+            owner: Some(Holder::Owner(2)),
         };
         let view = assets_view(&s, &eva_gold, PeriodRange::All, date(2025, 6, 1));
         assert_eq!(view.rows[0].quantity, Some(dec("1")));

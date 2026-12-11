@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::ids::{AccountId, CategoryId};
+use crate::ownership::Holder;
 
 /// UI theme chosen by the user. `System` follows the macOS appearance live (light or dark);
 /// the others are colour themes, each light or dark.
@@ -68,6 +69,54 @@ impl ThemePreference {
     }
 }
 
+/// What the owner filter at the top right of the pages offers besides "Tous".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OwnerFilterShows {
+    /// The owners, then the groups.
+    #[default]
+    Both,
+    Owners,
+    Groups,
+}
+
+impl OwnerFilterShows {
+    pub const ALL: [OwnerFilterShows; 3] = [
+        OwnerFilterShows::Both,
+        OwnerFilterShows::Owners,
+        OwnerFilterShows::Groups,
+    ];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            OwnerFilterShows::Both => "both",
+            OwnerFilterShows::Owners => "owners",
+            OwnerFilterShows::Groups => "groups",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<OwnerFilterShows> {
+        OwnerFilterShows::ALL
+            .into_iter()
+            .find(|shows| shows.code() == code)
+    }
+
+    pub fn i18n_key(self) -> &'static str {
+        match self {
+            OwnerFilterShows::Both => "owners.filter_shows_both",
+            OwnerFilterShows::Owners => "owners.filter_shows_owners",
+            OwnerFilterShows::Groups => "owners.filter_shows_groups",
+        }
+    }
+
+    pub fn owners(self) -> bool {
+        self != OwnerFilterShows::Groups
+    }
+
+    pub fn groups(self) -> bool {
+        self != OwnerFilterShows::Owners
+    }
+}
+
 /// UI language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Locale {
@@ -105,6 +154,8 @@ const SIDEBAR_HIDDEN_KEY: &str = "ui.sidebar_hidden";
 const SECTIONS_COLLAPSED_KEY: &str = "ui.sections_collapsed";
 const HELP_DISMISSED_KEY: &str = "ui.help_dismissed";
 const NOT_AVAILABLE_KEY: &str = "home.not_available";
+const OWNER_FILTER_SHOWS_KEY: &str = "owners.filter_shows";
+const DEFAULT_HOLDER_KEY: &str = "owners.default_filter";
 const FETCH_ENABLED_KEY: &str = "fetch.enabled";
 const FETCH_INTERVAL_KEY: &str = "fetch.interval_hours";
 const IMPORT_DIR_KEY: &str = "import.dir";
@@ -158,6 +209,10 @@ pub struct Settings {
     /// Types of the financial wealth not counted as available quickly (Home), by code
     /// (`analytics::financial::key_code`, sorted). Default: none.
     pub not_available: Vec<String>,
+    /// What the owner filter offers besides "Tous" (Admin › Owners). Default: both.
+    pub owner_filter_shows: OwnerFilterShows,
+    /// The owner filter's choice when a page opens: `None` = "Tous" (the default).
+    pub default_holder: Option<Holder>,
     /// Prices updated automatically (RUST/17-prix-automatiques.md). Default: yes.
     pub fetch_enabled: bool,
     /// Hours between two automatic updates, one of `FETCH_INTERVALS`. Default: 4.
@@ -242,6 +297,8 @@ impl Default for Settings {
             sections_collapsed: false,
             help_dismissed: Vec::new(),
             not_available: Vec::new(),
+            owner_filter_shows: OwnerFilterShows::Both,
+            default_holder: None,
             fetch_enabled: true,
             fetch_interval_hours: 4,
             import_dir: None,
@@ -293,6 +350,15 @@ impl Settings {
                 .get(NOT_AVAILABLE_KEY)
                 .map(|codes| parse_codes(codes))
                 .unwrap_or_default(),
+            owner_filter_shows: read(
+                pairs,
+                OWNER_FILTER_SHOWS_KEY,
+                OwnerFilterShows::from_code,
+                defaults.owner_filter_shows,
+            ),
+            default_holder: pairs
+                .get(DEFAULT_HOLDER_KEY)
+                .and_then(|code| Holder::from_code(code)),
             fetch_enabled: read(pairs, FETCH_ENABLED_KEY, parse_bool, defaults.fetch_enabled),
             fetch_interval_hours: read(
                 pairs,
@@ -409,6 +475,14 @@ impl Settings {
                 self.help_dismissed.join(","),
             ),
             (NOT_AVAILABLE_KEY.to_string(), self.not_available.join(",")),
+            (
+                OWNER_FILTER_SHOWS_KEY.to_string(),
+                self.owner_filter_shows.code().to_string(),
+            ),
+            (
+                DEFAULT_HOLDER_KEY.to_string(),
+                self.default_holder.map(Holder::code).unwrap_or_default(),
+            ),
             (
                 SECTIONS_COLLAPSED_KEY.to_string(),
                 self.sections_collapsed.to_string(),
@@ -643,6 +717,8 @@ mod tests {
             sections_collapsed: true,
             help_dismissed: Vec::new(),
             not_available: Vec::new(),
+            owner_filter_shows: OwnerFilterShows::Groups,
+            default_holder: Some(Holder::Group(2)),
             fetch_enabled: false,
             fetch_interval_hours: 8,
             import_dir: Some("/Users/me/Relevés".into()),

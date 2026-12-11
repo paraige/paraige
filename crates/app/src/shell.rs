@@ -195,9 +195,12 @@ impl Shell {
         }
         item.icon(route.icon())
             .active(route.same_page(&self.route.sidebar_entry()))
-            .on_click(
-                cx.listener(move |this, _, window, cx| this.navigate(target.clone(), window, cx)),
-            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                let route = target
+                    .clone()
+                    .with_default_holder(crate::ui::filters::default_holder(cx));
+                this.navigate(route, window, cx)
+            }))
     }
 
     fn render_brand(&self, cx: &mut Context<Self>) -> impl IntoElement {

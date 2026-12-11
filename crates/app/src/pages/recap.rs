@@ -14,7 +14,8 @@ use gpui_kit::{
 use paraige_core::analytics::budgets::BudgetYearSummary;
 use paraige_core::analytics::recap::{self, GroupEvolution, Recap, RecapFilter, RecapPeriod};
 use paraige_core::analytics::valuation::NetWorth;
-use paraige_core::ids::{CategoryId, OwnerId};
+use paraige_core::ids::CategoryId;
+use paraige_core::ownership::Holder;
 use paraige_core::{Date, Money, dates, format};
 
 use crate::app_state::{self, AppData, ViewKey};
@@ -68,7 +69,7 @@ impl RecapPage {
         if self
             .filter
             .owner
-            .is_some_and(|owner| snapshot.owner(owner).is_none())
+            .is_some_and(|owner| snapshot.holder_name(owner).is_none())
         {
             self.filter.owner = None;
         }
@@ -396,7 +397,7 @@ pub fn filter_bar(
             cx,
         )
     });
-    let owners = filters::owner_filter(cx, filter.owner, move |owner: &Option<OwnerId>, _, cx| {
+    let owners = filters::owner_filter(cx, filter.owner, move |owner: &Option<Holder>, _, cx| {
         on_change(
             RecapFilter {
                 owner: *owner,

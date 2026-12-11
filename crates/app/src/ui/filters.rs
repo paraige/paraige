@@ -18,7 +18,9 @@ use gpui_kit::{
 use paraige_core::YearMonth;
 use paraige_core::chart_data::PeriodRange;
 use paraige_core::format;
-use paraige_core::ids::OwnerId;
+use paraige_core::ownership::Holder;
+use paraige_core::settings::Settings;
+use paraige_core::snapshot::Snapshot;
 
 use crate::app_state;
 use crate::i18n::tr;
@@ -56,26 +58,74 @@ pub fn segmented<K: Clone + PartialEq + 'static>(
     row
 }
 
-/// "Détenteur : Tous | Alex | Eva …" (owners sorted by name).
+/// The choices of the owner filter besides "Tous", as set in Admin › Owners: the owners (by
+/// name), then the groups that have members. Empty with a single owner: everything is theirs.
+pub fn holder_choices(snapshot: &Snapshot, settings: &Settings) -> Vec<(Holder, SharedString)> {
+    if snapshot.owners.len() <= 1 {
+        return Vec::new();
+    }
+    let shows = settings.owner_filter_shows;
+    let mut choices = Vec::new();
+    if shows.owners() {
+        choices.extend(
+            snapshot
+                .owners
+                .iter()
+                .map(|owner| (Holder::Owner(owner.id), owner.display_name.clone().into())),
+        );
+    }
+    if shows.groups() {
+        choices.extend(
+            snapshot
+                .owner_groups
+                .iter()
+                .filter(|group| !group.members.is_empty())
+                .map(|group| (Holder::Group(group.id), group.name.clone().into())),
+        );
+    }
+    choices
+}
+
+/// "Détenteur : Tous | Alex | Eva | Couple…". Hidden when there is nothing to choose (a single
+/// owner, or nothing offered besides "Tous").
 pub fn owner_filter(
     cx: &App,
-    selected: Option<OwnerId>,
-    on_change: impl Fn(&Option<OwnerId>, &mut Window, &mut App) + 'static,
+    selected: Option<Holder>,
+    on_change: impl Fn(&Option<Holder>, &mut Window, &mut App) + 'static,
 ) -> Div {
-    let owners = &app_state::data(cx).snapshot.owners;
-    // A single owner: "All" and that owner are the same, nothing to choose.
-    if owners.len() <= 1 && selected.is_none() {
+    let snapshot = &app_state::data(cx).snapshot;
+    let mut holders = holder_choices(snapshot, app_state::settings(cx));
+    if holders.is_empty() {
         return div();
     }
-    let mut choices = vec![(None, tr("common.all"))];
-    for owner in owners {
-        choices.push((Some(owner.id), owner.display_name.clone().into()));
+    // A choice no longer offered (the default filter, before the settings changed) stays
+    // visible while selected.
+    if let Some(holder) = selected
+        && !holders.iter().any(|(candidate, _)| *candidate == holder)
+        && let Some(name) = snapshot.holder_name(holder)
+    {
+        holders.push((holder, name.to_string().into()));
     }
+    let mut choices = vec![(None, tr("common.all"))];
+    choices.extend(
+        holders
+            .into_iter()
+            .map(|(holder, name)| (Some(holder), name)),
+    );
     labelled(
         cx,
         tr("common.owner_filter"),
         segmented("owner-filter", choices, selected, on_change),
     )
+}
+
+/// The owner filter's choice when a page opens (Admin › Owners › default filter), if it still
+/// exists; otherwise "Tous".
+pub fn default_holder(cx: &App) -> Option<Holder> {
+    let snapshot = &app_state::data(cx).snapshot;
+    app_state::settings(cx)
+        .default_holder
+        .filter(|holder| snapshot.owners.len() > 1 && snapshot.holder_name(*holder).is_some())
 }
 
 /// "Tous" + the given years (most recent first).

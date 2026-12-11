@@ -5,13 +5,13 @@
 use std::collections::HashMap;
 
 use crate::enable_banking::{EbBank, EbLink};
-use crate::ids::{AccountId, AssetId, BankId, CategoryId, LoanId, OwnerId, TxId};
+use crate::ids::{AccountId, AssetId, BankId, CategoryId, LoanId, OwnerGroupId, OwnerId, TxId};
 use crate::model::{
     Account, Asset, AssetType, BalancePoint, Bank, Budget, Category, CategoryRule, CsvFormatRecord,
-    FetchStatus, FxRate, Holiday, HolidayLink, ImportBatch, Loan, LoanPayment, Owner, PricePoint,
-    Trade, Tx,
+    FetchStatus, FxRate, Holiday, HolidayLink, ImportBatch, Loan, LoanPayment, Owner, OwnerGroup,
+    PricePoint, Trade, Tx,
 };
-use crate::ownership::{self, Share};
+use crate::ownership::{self, Holder, OwnerShare, Share};
 use crate::settings::Settings;
 use crate::text::search_key;
 use crate::{Date, Decimal};
@@ -20,6 +20,7 @@ use crate::{Date, Decimal};
 #[derive(Debug, Default)]
 pub struct SnapshotParts {
     pub owners: Vec<Owner>,
+    pub owner_groups: Vec<OwnerGroup>,
     pub banks: Vec<Bank>,
     pub accounts: Vec<Account>,
     pub balances: Vec<BalancePoint>,
@@ -47,6 +48,8 @@ pub struct SnapshotParts {
 pub struct Snapshot {
     /// Sorted by name (case and accents ignored).
     pub owners: Vec<Owner>,
+    /// Groups of owners (filter choices), sorted by name; members sorted by id.
+    pub owner_groups: Vec<OwnerGroup>,
     /// Sorted by name.
     pub banks: Vec<Bank>,
     /// Sorted by id.
@@ -108,6 +111,7 @@ impl Snapshot {
     pub fn new(parts: SnapshotParts) -> Snapshot {
         let SnapshotParts {
             mut owners,
+            mut owner_groups,
             mut banks,
             mut accounts,
             balances,
@@ -132,6 +136,10 @@ impl Snapshot {
         } = parts;
 
         owners.sort_by_cached_key(|owner| (search_key(&owner.display_name), owner.id));
+        owner_groups.sort_by_cached_key(|group| (search_key(&group.name), group.id));
+        for group in &mut owner_groups {
+            group.members.sort_unstable();
+        }
         banks.sort_by_cached_key(|bank| (search_key(&bank.name), bank.id));
         accounts.sort_by_key(|account| account.id);
         categories.sort_by_cached_key(|category| (search_key(&category.name), category.id));
@@ -168,6 +176,7 @@ impl Snapshot {
             quotes,
             fx_rates: group_fx_rates(fx_rates),
             owners,
+            owner_groups,
             banks,
             accounts,
             categories,
@@ -320,9 +329,53 @@ impl Snapshot {
 
     /// Share of `owner` in the account: 100 % for `None` (all owners), `None` when the owner
     /// does not hold the account (or the account is unknown). RUST/00-architecture.md §4.1.
-    pub fn account_share(&self, account_id: AccountId, owner: Option<OwnerId>) -> Option<Share> {
+    pub fn account_share(&self, account_id: AccountId, owner: Option<Holder>) -> Option<Share> {
         let account = self.account(account_id)?;
-        ownership::share_for(&account.owners, owner)
+        self.share_for(&account.owners, owner)
+    }
+
+    /// The share to apply for an owner filter:
+    /// - `None` (all owners) -> 100 %: full values, never a sum of rounded parts;
+    /// - one owner -> their share, or `None` when they do not hold the item (left out);
+    /// - a group -> its members' shares added up, or `None` when none of them holds it.
+    pub fn share_for(&self, owners: &[OwnerShare], filter: Option<Holder>) -> Option<Share> {
+        match filter {
+            None => Some(Share::FULL),
+            Some(Holder::Owner(owner_id)) => owners
+                .iter()
+                .find(|owner| owner.owner_id == owner_id)
+                .map(|owner| owner.share),
+            Some(Holder::Group(group_id)) => {
+                ownership::share_of_members(owners, self.group_members(group_id))
+            }
+        }
+    }
+
+    /// Whether `owner_id` is part of the filter: every owner for `None`, that owner, or a member
+    /// of the group.
+    pub fn includes(&self, filter: Option<Holder>, owner_id: OwnerId) -> bool {
+        match filter {
+            None => true,
+            Some(Holder::Owner(id)) => id == owner_id,
+            Some(Holder::Group(group_id)) => self.group_members(group_id).contains(&owner_id),
+        }
+    }
+
+    pub fn owner_group(&self, id: OwnerGroupId) -> Option<&OwnerGroup> {
+        self.owner_groups.iter().find(|group| group.id == id)
+    }
+
+    /// Members of a group (none for an unknown group).
+    pub fn group_members(&self, id: OwnerGroupId) -> &[OwnerId] {
+        self.owner_group(id).map_or(&[], |group| &group.members)
+    }
+
+    /// The owner's or the group's name; `None` when it no longer exists.
+    pub fn holder_name(&self, holder: Holder) -> Option<&str> {
+        match holder {
+            Holder::Owner(id) => self.owner(id).map(|owner| owner.display_name.as_str()),
+            Holder::Group(id) => self.owner_group(id).map(|group| group.name.as_str()),
+        }
     }
 
     /// "Compte courant - Boursobank", or just the name when the account has no bank.
@@ -643,8 +696,8 @@ mod tests {
             .build();
         let half = Share::from_basis_points(5000);
         assert_eq!(s.account_share(1, None), Some(Share::FULL));
-        assert_eq!(s.account_share(1, Some(2)), half);
-        assert_eq!(s.account_share(2, Some(2)), None);
+        assert_eq!(s.account_share(1, Some(Holder::Owner(2))), half);
+        assert_eq!(s.account_share(2, Some(Holder::Owner(2))), None);
         assert_eq!(s.account_share(99, None), None);
         assert_eq!(s.account_label(1), "Account 1 - Boursobank");
         assert_eq!(s.account_label(2), "Account 2");

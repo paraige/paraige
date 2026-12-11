@@ -13,7 +13,7 @@ use paraige_core::analytics::projection::{
     Hypothesis, Projection, ProjectionParams, ProjectionPoint, class_rates, projection,
 };
 use paraige_core::dates::{self, YearMonth};
-use paraige_core::ids::OwnerId;
+use paraige_core::ownership::Holder;
 use paraige_core::settings::ProjectionPrefs;
 use paraige_core::{Money, format};
 
@@ -28,7 +28,9 @@ use crate::ui::{filters, layout, locale, palette, values};
 const YEARS: u32 = 30;
 
 pub struct ProjectionPage {
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
+    /// The owner filter was changed on the page: it no longer follows the default choice.
+    owner_chosen: bool,
     /// Year shown (1..=30), follows the slider while it moves.
     year: u32,
     projection: Projection,
@@ -50,7 +52,7 @@ fn save_prefs(cx: &mut App, change: impl FnOnce(&mut ProjectionPrefs)) {
     app_state::save_settings(settings, cx);
 }
 
-fn params(prefs: &ProjectionPrefs, owner: Option<OwnerId>) -> ProjectionParams {
+fn params(prefs: &ProjectionPrefs, owner: Option<Holder>) -> ProjectionParams {
     ProjectionParams {
         owner,
         years: YEARS,
@@ -153,13 +155,15 @@ impl ProjectionPage {
                 on_amount(|prefs, value| prefs.target_cents = value),
             ),
         ];
+        let owner = crate::ui::filters::default_holder(cx);
         let projection = projection(
             &app_state::data(cx).snapshot,
-            &params(&current, None),
+            &params(&current, owner),
             dates::today(),
         );
         ProjectionPage {
-            owner: None,
+            owner,
+            owner_chosen: false,
             year,
             projection,
             slider,
@@ -172,6 +176,11 @@ impl ProjectionPage {
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        // Until changed on the page, the filter follows the default choice: the page may have
+        // opened before the data was loaded (Home, at start).
+        if !self.owner_chosen {
+            self.owner = crate::ui::filters::default_holder(cx);
+        }
         let params = params(&prefs(cx), self.owner);
         self.projection = projection(&app_state::data(cx).snapshot, &params, dates::today());
         cx.notify();
@@ -690,6 +699,7 @@ impl Render for ProjectionPage {
             let owner = *owner;
             let _ = page.update(cx, |this, cx| {
                 this.owner = owner;
+                this.owner_chosen = true;
                 this.refresh(cx);
             });
         });

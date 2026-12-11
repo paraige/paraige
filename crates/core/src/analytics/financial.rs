@@ -11,6 +11,7 @@ use crate::Money;
 use crate::analytics::valuation::{self, BreakdownKey};
 use crate::ids::OwnerId;
 use crate::model::AssetType;
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 
 /// One type of financial wealth.
@@ -96,7 +97,7 @@ pub fn financial_keys() -> Vec<BreakdownKey> {
 pub fn financial_view(
     s: &Snapshot,
     date: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     not_available: &[BreakdownKey],
 ) -> FinancialView {
     let blocked_until = |account_id| {

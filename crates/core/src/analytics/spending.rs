@@ -5,7 +5,8 @@
 use std::collections::BTreeMap;
 
 use crate::dates::YearMonth;
-use crate::ids::{CategoryId, OwnerId};
+use crate::ids::CategoryId;
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 use crate::{Date, Money};
 
@@ -46,7 +47,7 @@ pub fn spending(
     s: &Snapshot,
     from: Date,
     to: Date,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     categories: Option<&[Option<CategoryId>]>,
     group_by: GroupBy,
 ) -> Spending {
@@ -172,7 +173,7 @@ mod tests {
         );
         // Another owner holds no share of the account.
         assert!(
-            spending(&s, from, to, Some(2), None, GroupBy::Month)
+            spending(&s, from, to, Some(Holder::Owner(2)), None, GroupBy::Month)
                 .rows
                 .is_empty()
         );

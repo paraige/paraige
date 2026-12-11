@@ -8,6 +8,7 @@ use paraige_core::analytics::assets::AssetsFilter;
 use paraige_core::analytics::recap::RecapFilter;
 use paraige_core::analytics::tx_query::TxFilter;
 use paraige_core::ids::{AccountId, AssetId, BankId, CsvFormatRowId, HolidayId, LoanId, OwnerId};
+use paraige_core::ownership::Holder;
 
 /// The three groups of the sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -222,6 +223,41 @@ impl Route {
     /// The Assets page with these filters.
     pub fn assets(filter: AssetsFilter) -> Route {
         Route::Assets { filter }
+    }
+
+    /// The route opened from the sidebar: its owner filter on the default choice (Admin ›
+    /// Owners), for the pages whose route carries it. The other pages read it when they open.
+    pub fn with_default_holder(self, holder: Option<Holder>) -> Route {
+        let Some(holder) = holder else {
+            return self;
+        };
+        match self {
+            Route::Recap { filter } => Route::Recap {
+                filter: RecapFilter {
+                    owner: Some(holder),
+                    ..filter
+                },
+            },
+            Route::Accounts { filter } => Route::Accounts {
+                filter: AccountsFilter {
+                    owner: Some(holder),
+                    ..filter
+                },
+            },
+            Route::Assets { filter } => Route::Assets {
+                filter: AssetsFilter {
+                    owner: Some(holder),
+                    ..filter
+                },
+            },
+            Route::Transactions { filter: None } => Route::Transactions {
+                filter: Some(TxFilter {
+                    owner: Some(holder),
+                    ..TxFilter::default()
+                }),
+            },
+            route => route,
+        }
     }
 
     /// Same page, whatever its filters.

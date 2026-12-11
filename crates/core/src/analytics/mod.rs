@@ -8,6 +8,7 @@ pub mod financial;
 pub mod holidays;
 pub mod home;
 pub mod loans;
+pub mod performance;
 pub mod projection;
 pub mod recap;
 pub mod recurring;

@@ -13,7 +13,7 @@ use gpui_kit::{
     SharedString, Styled as _, Subscription, Window, div, px,
 };
 use paraige_core::chart_data::PeriodRange;
-use paraige_core::ids::OwnerId;
+use paraige_core::ownership::Holder;
 use paraige_core::ownership::sole_owner;
 use paraige_core::{Date, Money, YearMonth, dates};
 
@@ -27,7 +27,7 @@ use crate::ui::{feedback, filters, kpi, layout, palette};
 
 pub struct GalleryPage {
     section: Section,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     year: Option<i16>,
     period: PeriodRange,
     month: YearMonth,
@@ -177,7 +177,7 @@ impl GalleryPage {
             .child(filters::owner_filter(
                 cx,
                 self.owner,
-                cx.listener(|this, owner: &Option<OwnerId>, _, cx| {
+                cx.listener(|this, owner: &Option<Holder>, _, cx| {
                     this.owner = *owner;
                     cx.notify();
                 }),

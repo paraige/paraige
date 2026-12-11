@@ -18,7 +18,8 @@ use gpui_kit::{
     relative,
 };
 use paraige_core::analytics::cashflow::{self, CashflowMonth, CategoryKey, FlowItem};
-use paraige_core::ids::{OwnerId, TxId};
+use paraige_core::ids::TxId;
+use paraige_core::ownership::Holder;
 use paraige_core::snapshot::Snapshot;
 use paraige_core::{Date, Money, YearMonth, format};
 
@@ -94,7 +95,9 @@ pub struct CashflowPage {
     /// The month was chosen (here or on a previous visit): a data reload keeps it. Otherwise
     /// it follows the last month with transactions (data still loading at startup).
     month_chosen: bool,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
+    /// The owner filter was changed on the page: it no longer follows the default choice.
+    owner_chosen: bool,
     view: CashflowMonth,
     /// Data and language the cached content was built with.
     key: ViewKey,
@@ -145,7 +148,8 @@ impl CashflowPage {
         CashflowPage {
             month,
             month_chosen,
-            owner: None,
+            owner: crate::ui::filters::default_holder(cx),
+            owner_chosen: false,
             view: cashflow::cashflow_month(&snapshot, month, None),
             key: app_state::view_key(cx),
             drill: None,
@@ -174,10 +178,15 @@ impl CashflowPage {
 
     /// Recomputes the month and the drill-down list.
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        // Until changed on the page, the filter follows the default choice: the page may have
+        // opened before the data was loaded (Home, at start).
+        if !self.owner_chosen {
+            self.owner = crate::ui::filters::default_holder(cx);
+        }
         let snapshot = app_state::data(cx).snapshot.clone();
         if self
             .owner
-            .is_some_and(|owner| snapshot.owner(owner).is_none())
+            .is_some_and(|owner| snapshot.holder_name(owner).is_none())
         {
             self.owner = None;
         }
@@ -816,8 +825,9 @@ impl Render for CashflowPage {
         let owners = filters::owner_filter(
             cx,
             self.owner,
-            cx.listener(|this, owner: &Option<OwnerId>, _, cx| {
+            cx.listener(|this, owner: &Option<Holder>, _, cx| {
                 this.owner = *owner;
+                this.owner_chosen = true;
                 this.refresh(cx);
             }),
         );

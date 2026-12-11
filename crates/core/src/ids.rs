@@ -3,6 +3,7 @@
 //! Plain aliases, not wrapper types: name parameters explicitly (`account_id: AccountId`).
 
 pub type OwnerId = i64;
+pub type OwnerGroupId = i64;
 pub type BankId = i64;
 pub type AccountId = i64;
 pub type CategoryId = i64;

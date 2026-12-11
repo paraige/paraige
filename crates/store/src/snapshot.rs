@@ -18,6 +18,7 @@ pub fn load(db: &Db) -> anyhow::Result<Snapshot> {
         let mut timer = Timer::new();
         let parts = SnapshotParts {
             owners: timer.time("owner", owners::list(conn))?,
+            owner_groups: timer.time("owner_group", owners::list_groups(conn))?,
             banks: timer.time("bank", banks::list(conn))?,
             accounts: timer.time("bank_account", accounts::list(conn))?,
             balances: timer.time("bank_account_balance", balances::list_all(conn))?,

@@ -212,6 +212,10 @@ impl Render for OwnerForm {
                     tr("admin.delete"),
                     true,
                     move |window, cx| {
+                        super::admin_owner_groups::forget_default_holder(
+                            paraige_core::ownership::Holder::Owner(id),
+                            cx,
+                        );
                         app_state::run_write(cx, tr("admin.delete_failed"), move |db| {
                             db.write(|conn| paraige_store::owners::delete(conn, id))
                         });
@@ -1723,6 +1727,8 @@ pub struct TradeForm {
     currency: ChoiceSelect,
     fees: Entity<InputState>,
     errors: TradeErrors,
+    /// Re-renders when the side or the currency changes.
+    _subscriptions: Vec<Subscription>,
 }
 
 #[derive(Default)]
@@ -1781,18 +1787,41 @@ impl TradeForm {
             cx,
         );
         let fees = text_input("", "0", window, cx);
-        let form = cx.new(|_| TradeForm {
-            asset_id,
-            owners,
-            side,
-            date,
-            quantity,
-            price,
-            currency,
-            fees,
-            errors: TradeErrors::default(),
+        let form = cx.new(|cx| {
+            // The side (a dividend has only an amount) and the currency (in the fees' label)
+            // change the form.
+            let subscriptions = [&side, &currency]
+                .into_iter()
+                .map(|select| {
+                    cx.subscribe(
+                        select,
+                        |_, _, _: &gpui_kit::component::select::SelectEvent<Vec<Choice>>, cx| {
+                            cx.notify()
+                        },
+                    )
+                })
+                .collect();
+            TradeForm {
+                asset_id,
+                owners,
+                side,
+                date,
+                quantity,
+                price,
+                currency,
+                fees,
+                errors: TradeErrors::default(),
+                _subscriptions: subscriptions,
+            }
         });
         open_sheet(tr("asset.trade_new"), form, window, cx);
+    }
+
+    fn side(&self, cx: &App) -> TradeSide {
+        forms::selected_value(&self.side, cx)
+            .flatten()
+            .and_then(|index| TradeSide::ALL.get(index as usize).copied())
+            .unwrap_or(TradeSide::Buy)
     }
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1803,16 +1832,18 @@ impl TradeForm {
             .read(cx)
             .value(cx)
             .map_err(|error| errors.owners = Some(error));
-        let side = forms::selected_value(&self.side, cx)
-            .flatten()
-            .and_then(|index| TradeSide::ALL.get(index as usize).copied())
-            .unwrap_or(TradeSide::Buy);
+        let side = self.side(cx);
         let date = picked_date(&self.date, cx);
         if date.is_none() {
             errors.date = Some(tr("admin.error.date_required"));
         }
-        let quantity = decimal::parse_user_input(&self.quantity.read(cx).value())
-            .map_err(|error| errors.quantity = Some(tr(error.i18n_key())));
+        // A dividend is stored as 1 × its gross amount.
+        let quantity = if side == TradeSide::Dividend {
+            Ok(Decimal::ONE)
+        } else {
+            decimal::parse_user_input(&self.quantity.read(cx).value())
+                .map_err(|error| errors.quantity = Some(tr(error.i18n_key())))
+        };
         let price = decimal::parse_user_input(&self.price.read(cx).value())
             .map_err(|error| errors.price = Some(tr(error.i18n_key())));
         let fees_text = self.fees.read(cx).value();
@@ -1861,6 +1892,14 @@ impl TradeForm {
 
 impl Render for TradeForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let dividend = self.side(cx) == TradeSide::Dividend;
+        // "Frais ($)": in the currency chosen beside, not always the euro.
+        let fees_label: SharedString = rust_i18n::t!(
+            "asset.fees_input",
+            currency = format::currency_label(&forms::selected_currency(&self.currency, cx))
+        )
+        .into_owned()
+        .into();
         let errors = &self.errors;
         let mut body = v_flex()
             .gap_4()
@@ -1891,15 +1930,21 @@ impl Render for TradeForm {
                 h_flex()
                     .gap_3()
                     .items_start()
+                    .children((!dividend).then(|| {
+                        div().flex_1().child(forms::form_row(
+                            cx,
+                            tr("asset.quantity"),
+                            Input::new(&self.quantity),
+                            errors.quantity.as_ref(),
+                        ))
+                    }))
                     .child(div().flex_1().child(forms::form_row(
                         cx,
-                        tr("asset.quantity"),
-                        Input::new(&self.quantity),
-                        errors.quantity.as_ref(),
-                    )))
-                    .child(div().flex_1().child(forms::form_row(
-                        cx,
-                        tr("asset.unit_price"),
+                        tr(if dividend {
+                            "asset.dividend_amount"
+                        } else {
+                            "asset.unit_price"
+                        }),
                         Input::new(&self.price),
                         errors.price.as_ref(),
                     )))
@@ -1911,7 +1956,11 @@ impl Render for TradeForm {
                     )))
                     .child(div().w(px(110.)).child(forms::form_row(
                         cx,
-                        tr("asset.fees_input"),
+                        if dividend {
+                            tr("asset.dividend_withheld")
+                        } else {
+                            fees_label.clone()
+                        },
                         Input::new(&self.fees),
                         errors.fees.as_ref(),
                     ))),
@@ -1920,7 +1969,11 @@ impl Render for TradeForm {
                 div()
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
-                    .child(tr("asset.fees_help")),
+                    .child(tr(if dividend {
+                        "asset.dividend_help"
+                    } else {
+                        "asset.fees_help"
+                    })),
             );
         if let Some(error) = &errors.trade {
             body = body.child(

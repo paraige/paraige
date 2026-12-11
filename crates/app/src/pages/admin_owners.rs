@@ -1,4 +1,5 @@
-//! Administration › Détenteurs: list, new owner, rename, delete (RUST/13).
+//! Administration › Détenteurs: list, new owner, rename, delete (RUST/13); the groups of
+//! owners and the owner filter's settings (`admin_owner_groups`).
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -104,7 +105,12 @@ impl Render for AdminOwnersPage {
             cx,
             tr("nav.admin_owners"),
             new_owner,
-            div().max_w(gpui_kit::px(900.)).child(content),
+            v_flex()
+                .max_w(gpui_kit::px(900.))
+                .gap_4()
+                .child(content)
+                .child(super::admin_owner_groups::groups_card(cx))
+                .child(super::admin_owner_groups::filter_card(cx)),
         )
     }
 }

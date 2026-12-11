@@ -11,8 +11,9 @@ use gpui_kit::{
 };
 use paraige_core::analytics::accounts::{self, AccountsFilter, AccountsView};
 use paraige_core::chart_data::PeriodRange;
-use paraige_core::ids::{AccountId, OwnerId};
+use paraige_core::ids::AccountId;
 use paraige_core::model::AccountType;
+use paraige_core::ownership::Holder;
 use paraige_core::ownership::Share;
 use paraige_core::{Date, Money, dates, format};
 
@@ -67,7 +68,7 @@ impl AccountsPage {
         if self
             .filter
             .owner
-            .is_some_and(|owner| data.snapshot.owner(owner).is_none())
+            .is_some_and(|owner| data.snapshot.holder_name(owner).is_none())
         {
             self.filter.owner = None;
         }
@@ -87,7 +88,7 @@ impl AccountsPage {
         self.refresh(window, cx);
     }
 
-    fn set_owner(&mut self, owner: Option<OwnerId>, window: &mut Window, cx: &mut Context<Self>) {
+    fn set_owner(&mut self, owner: Option<Holder>, window: &mut Window, cx: &mut Context<Self>) {
         self.filter.owner = owner;
         self.refresh(window, cx);
     }
@@ -269,7 +270,7 @@ impl Render for AccountsPage {
         let owners = filters::owner_filter(
             cx,
             self.filter.owner,
-            cx.listener(|this, owner: &Option<OwnerId>, window, cx| {
+            cx.listener(|this, owner: &Option<Holder>, window, cx| {
                 this.set_owner(*owner, window, cx)
             }),
         );
@@ -455,7 +456,7 @@ fn build_table(filter: &AccountsFilter, view: &AccountsView, cx: &App) -> Simple
 fn series_name(
     s: &paraige_core::snapshot::Snapshot,
     account_id: AccountId,
-    owner: Option<OwnerId>,
+    owner: Option<Holder>,
     cx: &App,
 ) -> SharedString {
     let label = s.account_label(account_id);

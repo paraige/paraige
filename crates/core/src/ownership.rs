@@ -7,7 +7,7 @@ use rust_decimal::prelude::ToPrimitive;
 
 use crate::Money;
 use crate::decimal::{self, Decimal, InputError};
-use crate::ids::OwnerId;
+use crate::ids::{OwnerGroupId, OwnerId};
 
 /// A share of ownership in basis points: 10 000 = 100 %, 5 000 = 50 %, 3 333 = 33.33 %.
 /// Always between 1 and 10 000. Integers keep sums exact.
@@ -157,17 +157,67 @@ pub fn sort(owners: &mut [OwnerShare]) {
     owners.sort_by(|a, b| b.share.cmp(&a.share).then(a.owner_id.cmp(&b.owner_id)));
 }
 
-/// The share to apply for an owner filter:
-/// - `None` (all owners) -> 100 %: full values, never a sum of rounded parts;
-/// - `Some(owner)` -> that owner's share, or `None` when they do not own the item (excluded).
-pub fn share_for(owners: &[OwnerShare], filter: Option<OwnerId>) -> Option<Share> {
-    match filter {
-        None => Some(Share::FULL),
-        Some(owner_id) => owners
-            .iter()
-            .find(|owner| owner.owner_id == owner_id)
-            .map(|owner| owner.share),
+/// Whose part the figures show, when not everyone's (`None`): one owner, or a group of owners
+/// whose shares add up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Holder {
+    Owner(OwnerId),
+    Group(OwnerGroupId),
+}
+
+impl Holder {
+    /// Code in the settings: "owner:3", "group:1".
+    pub fn code(self) -> String {
+        match self {
+            Holder::Owner(id) => format!("owner:{id}"),
+            Holder::Group(id) => format!("group:{id}"),
+        }
     }
+
+    pub fn from_code(code: &str) -> Option<Holder> {
+        let (kind, id) = code.split_once(':')?;
+        let id = id.parse().ok()?;
+        match kind {
+            "owner" => Some(Holder::Owner(id)),
+            "group" => Some(Holder::Group(id)),
+            _ => None,
+        }
+    }
+
+    /// One number for a select's value: the owner id, or minus the group id (ids are positive).
+    pub fn to_choice(self) -> i64 {
+        match self {
+            Holder::Owner(id) => id,
+            Holder::Group(id) => -id,
+        }
+    }
+
+    pub fn from_choice(value: i64) -> Holder {
+        if value < 0 {
+            Holder::Group(-value)
+        } else {
+            Holder::Owner(value)
+        }
+    }
+}
+
+/// The share of one owner in an item, `None` when they do not hold it.
+pub fn share_of_owner(owners: &[OwnerShare], owner_id: OwnerId) -> Option<Share> {
+    owners
+        .iter()
+        .find(|owner| owner.owner_id == owner_id)
+        .map(|owner| owner.share)
+}
+
+/// The share of `members` together in an item: the sum of their shares (100 % at most), `None`
+/// when none of them holds it (the item is left out).
+pub fn share_of_members(owners: &[OwnerShare], members: &[OwnerId]) -> Option<Share> {
+    let total: u32 = owners
+        .iter()
+        .filter(|owner| members.contains(&owner.owner_id))
+        .map(|owner| u32::from(owner.share.basis_points()))
+        .sum();
+    Share::from_basis_points(total.min(10_000) as u16)
 }
 
 #[cfg(test)]
@@ -268,11 +318,23 @@ mod tests {
     }
 
     #[test]
-    fn share_for_an_owner_filter() {
+    fn shares_of_members_add_up() {
         let owners = [owner(1, 6000), owner(2, 4000)];
-        assert_eq!(share_for(&owners, None), Some(Share::FULL));
-        assert_eq!(share_for(&owners, Some(2)), Some(share(4000)));
-        assert_eq!(share_for(&owners, Some(3)), None);
+        assert_eq!(share_of_members(&owners, &[2]), Some(share(4000)));
+        assert_eq!(share_of_members(&owners, &[1, 2]), Some(Share::FULL));
+        assert_eq!(share_of_members(&owners, &[2, 3]), Some(share(4000)));
+        assert_eq!(share_of_members(&owners, &[3]), None);
+        assert_eq!(share_of_members(&owners, &[]), None);
+    }
+
+    #[test]
+    fn holder_codes_round_trip() {
+        for holder in [Holder::Owner(3), Holder::Group(1)] {
+            assert_eq!(Holder::from_code(&holder.code()), Some(holder));
+            assert_eq!(Holder::from_choice(holder.to_choice()), holder);
+        }
+        assert_eq!(Holder::from_code("team:1"), None);
+        assert_eq!(Holder::from_code("owner:x"), None);
     }
 
     #[test]

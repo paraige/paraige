@@ -6,14 +6,15 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::categorize::normalize;
 use crate::dates::weekday_index;
-use crate::ids::{AccountId, CategoryId, OwnerId, TxId};
+use crate::ids::{AccountId, CategoryId, TxId};
 use crate::model::Tx;
+use crate::ownership::Holder;
 use crate::snapshot::Snapshot;
 use crate::{Date, Money, YearMonth};
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RecurringFilter {
-    pub owner: Option<OwnerId>,
+    pub owner: Option<Holder>,
     pub account: Option<AccountId>,
     /// Empty = no category (empty calendar).
     pub categories: BTreeSet<CategoryId>,
@@ -264,7 +265,7 @@ mod tests {
         assert_eq!(total(&all(&[])), Money::ZERO);
         // Eva: half of the joint account only.
         let eva = RecurringFilter {
-            owner: Some(2),
+            owner: Some(Holder::Owner(2)),
             ..all(&[5, 6])
         };
         assert_eq!(total(&eva), Money::from_cents(-2500));
