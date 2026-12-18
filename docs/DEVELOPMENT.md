@@ -354,7 +354,7 @@ The Rust targets (`x86_64-unknown-linux-gnu`, `x86_64-pc-windows-gnu`) are added
   - Windows: GNU target (`x86_64-pc-windows-gnu`) rather than MSVC, because OpenSSL (used by SQLCipher for
     encryption) does not build for MSVC from a Mac (`nmake.exe` required). `windres` (mingw-w64) embeds GPUI's
     Windows manifest. The DirectX shaders are compiled when the app starts: see
-    `vendor/gpui-pre-windows/PARAIGE_PATCH.md`. Only system DLLs are needed.
+    `vendor/gpui_renderer_d3d11/PARAIGE_PATCH.md`. Only system DLLs are needed.
 - The Linux and Windows builds have not been tried on a real machine yet.
 
 ## Synthetic test database
@@ -407,11 +407,11 @@ for the terminal; the window must stay in front.
 
 Two modified copies of third-party crates, wired in through `[patch.crates-io]` in `Cargo.toml`:
 
-- `vendor/gpui-pre-windows` (gpui-pre-windows 0.3.15): DirectX shaders compiled at start-up, so that the Windows
-  version can be built from a Mac. Details: `vendor/gpui-pre-windows/PARAIGE_PATCH.md`.
-- `vendor/gpui-component` (gpui-component 0.12.0), with two changes: a one-line fix (Sankey links drawn at the
-  wrong place) and clicks on the Sankey nodes and ribbons (`SankeyChart::on_click`). Details, and what to do when
-  updating: `vendor/gpui-component/PARAIGE_PATCH.md`.
+- `vendor/gpui_renderer_d3d11` (gpui_renderer_d3d11 0.3.0, the Direct3D renderer of official GPUI): DirectX
+  shaders compiled at start-up, so that the Windows version can be built from a Mac. Details:
+  `vendor/gpui_renderer_d3d11/PARAIGE_PATCH.md`.
+- `vendor/gpui-component` (gpui-component 1.0.0): clicks on the Sankey nodes and ribbons
+  (`SankeyChart::on_click`). Details, and what to do when updating: `vendor/gpui-component/PARAIGE_PATCH.md`.
 
 ## License
 

@@ -733,8 +733,6 @@ impl<T> Plot for SankeyChart<T> {
                         .f32(link.target_width.max(min_width))
                         .finish();
                     caches.slot(ix).get(key, bounds.origin, || {
-                        // PARAIGE PATCH: build at the chart's origin (was `Point::default()`), as
-                        // `PathCache::get` requires; see vendor/gpui-component/PARAIGE_PATCH.md.
                         sankey_link_path(source, target, link, min_width, bounds.origin)
                     })
                 });

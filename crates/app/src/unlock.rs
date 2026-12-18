@@ -71,7 +71,7 @@ pub fn open_window(db_path: PathBuf, locked: Locked, cx: &mut App) {
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         cx.new(|cx| UnlockView::new(db_path, locked, window, cx))
     });
-    crate::after_window_opened(opened.map(|_| ()), cx);
+    crate::after_window_opened(opened, cx);
 }
 
 impl UnlockView {

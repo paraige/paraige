@@ -1,17 +1,8 @@
-# Patched copy of gpui-component 0.12.0
+# Patched copy of gpui-component 1.0.0
 
-Used through `[patch.crates-io]` in `paraige-rs/Cargo.toml`. **Remove this folder and the patch section as
-soon as a gpui-component release fixes the bug below.**
-
-## Fix: Sankey links drawn at the wrong place
-
-`src/chart/sankey_chart.rs`, in `paint`: the link ribbons were built at `Point::default()` (the window's
-origin) while `PathCache::get` expects them built at `bounds.origin`. The links were therefore drawn shifted
-towards the top-left of the window (clipped by the chart, or over other content when the chart was
-scrolled out of view). One-line fix: pass `bounds.origin` to `sankey_link_path`.
-
-Found on 2026-12-01 with the Paraige gallery (`PARAIGE_START_PAGE=gallery:charts`). Worth reporting upstream
-(github.com/longbridge/gpui-kit).
+Used through `[patch.crates-io]` in `paraige-rs/Cargo.toml`. **Remove this folder and its patch line as soon
+as a gpui-component release offers clicks on the Sankey chart.** (The Sankey link placement bug patched
+here in 0.12.0 is fixed upstream since 1.0.0.)
 
 ## Addition: clicks on the Sankey nodes and links
 

@@ -24,7 +24,7 @@ publish = false
 paraige-core = { path = "crates/core" }
 paraige-store = { path = "crates/store" }
 paraige-fetch = { path = "crates/fetch" }
-gpui-kit = "=0.12.0"
+gpui-kit = "~1.0"
 anyhow = "1"
 log = "0.4"
 env_logger = "0.11"
@@ -75,10 +75,10 @@ lto = "thin"
 codegen-units = 1
 strip = true
 
-# Local fix of a gpui-component 0.12.0 bug (Sankey links misplaced). Remove when fixed upstream:
+# Local addition to gpui-component 1.0.0 (clicks on the Sankey chart). Remove when upstream offers it:
 # see vendor/gpui-component/PARAIGE_PATCH.md.
 [patch.crates-io]
 gpui-component = { path = "vendor/gpui-component" }
 # Windows shaders compiled at run time, so that Windows builds can be made from macOS
-# (see vendor/gpui-pre-windows/PARAIGE_PATCH.md).
-gpui-pre-windows = { path = "vendor/gpui-pre-windows" }
+# (see vendor/gpui_renderer_d3d11/PARAIGE_PATCH.md).
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }

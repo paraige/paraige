@@ -203,7 +203,7 @@ fn open_main_window(cx: &mut App) {
     let opened = gpui_kit::open_window(window_options(cx), cx, |window, cx| {
         cx.new(|cx| shell::Shell::new(window, cx))
     });
-    after_window_opened(opened.map(|_| ()), cx);
+    after_window_opened(opened, cx);
 }
 
 /// Shown instead of the main window when the database cannot be opened.
@@ -218,20 +218,29 @@ fn open_startup_error_window(message: String, cx: &mut App) {
             message: message.into(),
         })
     });
-    after_window_opened(opened.map(|_| ()), cx);
+    after_window_opened(opened, cx);
 }
 
-pub fn after_window_opened(opened: anyhow::Result<()>, cx: &mut App) {
-    match opened {
-        Ok(()) => {
-            log::info!("main window opened");
-            cx.activate(true);
-        }
-        Err(error) => {
-            log::error!("failed to open the main window: {error:#}");
-            cx.quit();
-        }
-    }
+/// Waits for a window to open (opening is asynchronous since gpui-kit 0.13): brings the app to the
+/// front once it is shown, quits if it could not be opened.
+pub fn after_window_opened<V: 'static>(
+    opened: Task<anyhow::Result<(AnyWindowHandle, Entity<V>)>>,
+    cx: &mut App,
+) {
+    cx.spawn(async move |cx| {
+        let opened = opened.await;
+        cx.update(|cx| match opened {
+            Ok(_) => {
+                log::info!("main window opened");
+                cx.activate(true);
+            }
+            Err(error) => {
+                log::error!("failed to open the main window: {error:#}");
+                cx.quit();
+            }
+        });
+    })
+    .detach();
 }
 
 /// A shortcut with the main modifier: ⌘ on macOS, Ctrl on Windows and Linux. GPUI's `cmd-` is
